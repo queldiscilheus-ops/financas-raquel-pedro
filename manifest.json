@@ -1,0 +1,8 @@
+{
+  "name": "Finanças Raquel e Pedro",
+  "short_name": "Finanças R&P",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FAF7F2",
+  "theme_color": "#3D998D"
+}

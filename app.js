@@ -1,0 +1,1105 @@
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'frp_finance_data_v2';
+
+  const POTE_COLORS = [
+    '#059669', // Esmeralda
+    '#2563EB', // Azul
+    '#D97706', // Âmbar
+    '#4F46E5', // Índigo
+    '#0891B2', // Ciano
+    '#16A34A', // Verde
+    '#EA580C', // Laranja
+    '#7C3AED', // Violeta
+    '#475569'  // Ardósia
+  ];
+
+  const TAB_SUBTITLES = {
+    panoramica: 'Visão Panorâmica · Planejamento mensal e reserva',
+    potes: 'Potes (Nubank / CDI) · Liquidez diária e reservas',
+    salarios: 'Salários e Divisão · Entradas, VA e alocações fixas',
+    contas: 'Contas e Cartões · Checklist de vencimentos (10/01/2027)',
+    faturas: 'Faturas e Categorias · Lançamentos Inter, Nubank e casa',
+    backup: 'Backup / JSON do Mês · Exportação e importação rápida'
+  };
+
+  // =========================
+  // UTILITÁRIOS
+  // =========================
+  const fmtBRL = (val) => {
+    const num = Number(val) || 0;
+    return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  };
+
+  const uid = () => Math.random().toString(36).slice(2, 10);
+
+  const escapeHtml = (str) => String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => el.classList.add('hidden'), 2800);
+  }
+
+  // =========================
+  // DADOS INICIAIS DE REFERÊNCIA
+  // =========================
+  function createDefaultData() {
+    return {
+      currentMonth: '2027-01',
+      potes: [
+        { id: 'p1', nome: 'Poupança Emergência', valor: 8390.00, cor: POTE_COLORS[0] },
+        { id: 'p2', nome: 'Filhos', valor: 2196.00, cor: POTE_COLORS[1] },
+        { id: 'p3', nome: 'Alimentação (reserva mensal)', valor: 1000.00, cor: POTE_COLORS[2] },
+        { id: 'p4', nome: 'Contas', valor: 500.00, cor: POTE_COLORS[3] },
+        { id: 'p5', nome: 'Estudos', valor: 105.00, cor: POTE_COLORS[4] },
+        { id: 'p6', nome: 'Oferta', valor: 95.00, cor: POTE_COLORS[5] },
+        { id: 'p7', nome: 'Lazer', valor: 0.00, cor: POTE_COLORS[6] },
+        { id: 'p8', nome: 'Outros', valor: 0.00, cor: POTE_COLORS[7] },
+        { id: 'p9', nome: 'Amortização', valor: 0.00, cor: POTE_COLORS[8] }
+      ],
+      meses: {
+        '2027-01': {
+          label: 'Janeiro 2027 (base dez/2026)',
+          va: {
+            santaCasa: 200.00,
+            unimed: 300.00
+          },
+          raquel: {
+            salario: 2100.00,
+            alocacoes: [
+              { id: 'r1', nome: 'Dízimo', valor: 210.00, pago: false },
+              { id: 'r2', nome: 'Oferta', valor: 95.00, pago: false },
+              { id: 'r3', nome: 'Inter', valor: 1000.00, pago: false },
+              { id: 'r4', nome: 'OAB', valor: 116.00, pago: false },
+              { id: 'r5', nome: 'INSS Raquel', valor: 178.00, pago: false },
+              { id: 'r6', nome: 'Pote Contas', valor: 300.00, pago: false }
+            ]
+          },
+          pedro: {
+            salario: 5454.00,
+            alocacoes: [
+              { id: 'pe1', nome: 'Dízimo', valor: 600.00, pago: false },
+              { id: 'pe2', nome: 'Oferta', valor: 243.00, pago: false },
+              { id: 'pe3', nome: 'Casa/Financiamento', valor: 1460.00, pago: false },
+              { id: 'pe4', nome: 'Alimentação', valor: 1000.00, pago: false },
+              { id: 'pe5', nome: 'Reposição', valor: 386.00, pago: true },
+              { id: 'pe6', nome: 'Contas', valor: 900.00, pago: false },
+              { id: 'pe7', nome: 'Pedro Livre', valor: 150.00, pago: false }
+            ]
+          },
+          contas: [
+            { id: 'c1', nome: 'Financiamento Casa', valor: 1460.00, vencimento: '10/01/2027', pago: false },
+            { id: 'c2', nome: 'Condomínio', valor: 681.00, vencimento: '10/01/2027', pago: false },
+            { id: 'c3', nome: 'Luz', valor: 308.00, vencimento: '10/01/2027', pago: false },
+            { id: 'c4', nome: 'Vivo', valor: 190.00, vencimento: '10/01/2027', pago: false },
+            { id: 'c5', nome: 'Gás', valor: 21.27, vencimento: '10/01/2027', pago: false },
+            { id: 'c6', nome: 'Netflix', valor: 9.00, vencimento: '10/01/2027', pago: false },
+            { id: 'c7', nome: 'Apple', valor: 5.90, vencimento: '10/01/2027', pago: false },
+            { id: 'c8', nome: 'Disney + HBO', valor: 13.10, vencimento: '10/01/2027', pago: false },
+            { id: 'c9', nome: 'Cartão de Todos (Nubank)', valor: 39.00, vencimento: '10/01/2027', pago: false },
+            { id: 'c10', nome: 'Google Pro (Nubank)', valor: 24.00, vencimento: '10/01/2027', pago: false },
+            { id: 'c11', nome: 'Fatura Inter', valor: 2450.00, vencimento: '10/01/2027', pago: false },
+            { id: 'c12', nome: 'Fatura Nubank', valor: 749.00, vencimento: '10/01/2027', pago: false }
+          ],
+          faturas: {
+            inter: [
+              { id: 'fi1', descricao: 'Construção', categoria: 'Casa / Reforma', valor: 621.00, alerta: false },
+              { id: 'fi2', descricao: 'Alimentação', categoria: 'Alimentação e Casa', valor: 522.00, alerta: false },
+              { id: 'fi3', descricao: 'Amazon', categoria: 'Alimentação e Casa', valor: 353.00, alerta: false },
+              { id: 'fi4', descricao: 'Farmácia + Exames', categoria: 'Saúde', valor: 396.00, alerta: false },
+              { id: 'fi5', descricao: 'Lazer', categoria: 'Lazer', valor: 378.00, alerta: false },
+              { id: 'fi6', descricao: 'Compra Contestada', categoria: 'Contestação / Alerta', valor: 166.00, alerta: true }
+            ],
+            nubank: [
+              { id: 'fn1', descricao: 'Pós-graduação', categoria: 'Estudos', valor: 70.00, alerta: false },
+              { id: 'fn2', descricao: 'Utensílios de Casa', categoria: 'Alimentação e Casa', valor: 281.15, alerta: false },
+              { id: 'fn3', descricao: 'Roupa Raquel', categoria: 'Pessoal', valor: 108.94, alerta: false },
+              { id: 'fn4', descricao: 'Amazon Presente/Diversos', categoria: 'Diversos', valor: 48.42, alerta: false },
+              { id: 'fn5', descricao: 'Uber/99', categoria: 'Transporte', valor: 78.00, alerta: false },
+              { id: 'fn6', descricao: 'Outros / Assinaturas + Saída', categoria: 'Lazer / Assinaturas', valor: 100.00, alerta: false },
+              { id: 'fn7', descricao: 'Cartão de Todos', categoria: 'Saúde', valor: 39.00, alerta: false },
+              { id: 'fn8', descricao: 'Google Pro', categoria: 'Assinaturas', valor: 24.00, alerta: false }
+            ]
+          }
+        }
+      }
+    };
+  }
+
+  let state = loadState();
+  let activePoteId = null;
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.potes && parsed.meses) return parsed;
+      }
+    } catch (e) {
+      console.warn('Erro ao ler localStorage, usando dados iniciais.', e);
+    }
+    const def = createDefaultData();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(def));
+    return def;
+  }
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function getMonthData() {
+    if (!state.meses[state.currentMonth]) {
+      state.currentMonth = Object.keys(state.meses)[0];
+    }
+    return state.meses[state.currentMonth];
+  }
+
+  // =========================
+  // CÁLCULOS FINANCEIROS
+  // =========================
+  function calcMonthMetrics(m) {
+    const totalPotes = state.potes.reduce((s, p) => s + (Number(p.valor) || 0), 0);
+    const totalVA = (Number(m.va.santaCasa) || 0) + (Number(m.va.unimed) || 0);
+    const totalSalarios = (Number(m.raquel.salario) || 0) + (Number(m.pedro.salario) || 0);
+    const totalEntradas = totalSalarios + totalVA;
+    const totalContas = m.contas.reduce((s, c) => s + (Number(c.valor) || 0), 0);
+
+    const raquelAloc = m.raquel.alocacoes.reduce((s, a) => s + (Number(a.valor) || 0), 0);
+    const raquelLivre = Math.max(0, (Number(m.raquel.salario) || 0) - raquelAloc);
+
+    const pedroAloc = m.pedro.alocacoes.reduce((s, a) => s + (Number(a.valor) || 0), 0);
+    const pedroLivreItem = m.pedro.alocacoes.find((a) => /livre/i.test(a.nome));
+    const pedroLivre = pedroLivreItem
+      ? Number(pedroLivreItem.valor) || 0
+      : Math.max(0, (Number(m.pedro.salario) || 0) - pedroAloc);
+    const pedroRestante = (Number(m.pedro.salario) || 0) - pedroAloc;
+
+    const debitoAlim = m.pedro.alocacoes.find((a) => /alimenta/i.test(a.nome));
+    const debitoAlimValor = debitoAlim ? Number(debitoAlim.valor) || 0 : 1000;
+    const verbaAlimentacao = totalVA + debitoAlimValor;
+
+    return {
+      totalPotes,
+      totalVA,
+      totalSalarios,
+      totalEntradas,
+      totalContas,
+      raquelAloc,
+      raquelLivre,
+      pedroAloc,
+      pedroLivre,
+      pedroRestante,
+      saldoLivreTotal: raquelLivre + pedroLivre,
+      debitoAlimValor,
+      verbaAlimentacao
+    };
+  }
+
+  // =========================
+  // RENDERIZAÇÃO GERAL + KPIS SUPERIORES
+  // =========================
+  function renderAll() {
+    renderMonthSelector();
+    renderHeaderKPIs();
+    renderPanoramica();
+    renderPotesTab();
+    renderSalariosTab();
+    renderChecklistTab();
+    renderFaturasTab();
+  }
+
+  function renderMonthSelector() {
+    const sel = document.getElementById('global-month-select');
+    const keys = Object.keys(state.meses).sort();
+    sel.innerHTML = keys
+      .map((k) => `<option value="${k}" ${k === state.currentMonth ? 'selected' : ''}>${escapeHtml(state.meses[k].label)}</option>`)
+      .join('');
+  }
+
+  function renderHeaderKPIs() {
+    const m = getMonthData();
+    const metrics = calcMonthMetrics(m);
+
+    document.getElementById('kpi-total-potes').textContent = fmtBRL(metrics.totalPotes);
+    document.getElementById('kpi-potes-sub').textContent = `${state.potes.length} potes ativos`;
+
+    document.getElementById('kpi-total-entradas').textContent = fmtBRL(metrics.totalEntradas);
+    document.getElementById('kpi-entradas-sub').textContent = `Salários ${fmtBRL(metrics.totalSalarios)} + VA ${fmtBRL(metrics.totalVA)}`;
+
+    document.getElementById('kpi-total-saidas').textContent = fmtBRL(metrics.totalContas);
+    const pagas = m.contas.filter((c) => c.pago).length;
+    document.getElementById('kpi-saidas-sub').textContent = `${pagas} de ${m.contas.length} contas pagas`;
+
+    document.getElementById('kpi-saldo-livre').textContent = fmtBRL(metrics.saldoLivreTotal);
+    document.getElementById('kpi-saldo-sub').textContent = `Raquel ${fmtBRL(metrics.raquelLivre)} · Pedro ${fmtBRL(metrics.pedroLivre)}`;
+  }
+
+  // =========================
+  // ABA 1: VISÃO PANORÂMICA
+  // =========================
+  function renderPanoramica() {
+    const m = getMonthData();
+    const metrics = calcMonthMetrics(m);
+
+    document.getElementById('infographic-month-badge').textContent = m.label;
+    document.getElementById('chart-total-badge').textContent = fmtBRL(metrics.totalPotes);
+
+    renderHouseInfographic(metrics);
+    renderFeaturedPotes(metrics.totalPotes);
+  }
+
+  function renderHouseInfographic(metrics) {
+    const container = document.getElementById('house-infographic');
+    const maxRef = Math.max(metrics.totalEntradas, metrics.totalContas, metrics.verbaAlimentacao, 1);
+
+    const barRow = (label, value, color) => {
+      const pct = Math.min(100, (value / maxRef) * 100).toFixed(1);
+      return `
+        <div class="info-bar-row">
+          <div class="info-bar-head">
+            <span>${label}</span>
+            <strong class="num">${fmtBRL(value)}</strong>
+          </div>
+          <div class="info-bar-track">
+            <div class="info-bar-fill" style="width:${pct}%; background:${color};"></div>
+          </div>
+        </div>`;
+    };
+
+    const goalBar = (nome, valor) => {
+      const teto = 300;
+      const pct = Math.min(100, (valor / teto) * 100).toFixed(1);
+      const inGoal = valor >= 150 && valor <= 300;
+      const over = valor > 300;
+      const statusText = over
+        ? 'Acima do teto (R$ 300)'
+        : inGoal
+          ? 'Dentro da meta (R$ 150–300)'
+          : 'Abaixo de R$ 150';
+      const fillColor = over ? 'var(--danger)' : 'var(--emerald)';
+      return `
+        <div class="goal-person-row">
+          <div class="info-bar-head">
+            <span>${nome}: <strong class="num">${fmtBRL(valor)}</strong></span>
+            <span style="color:${over ? 'var(--danger)' : 'var(--emerald)'}; font-size:0.76rem; font-weight:700;">${statusText}</span>
+          </div>
+          <div class="goal-track-wrap" title="Meta: R$ 150 a R$ 300">
+            <div class="goal-zone"></div>
+            <div class="goal-fill" style="width:${pct}%; background:${fillColor};"></div>
+          </div>
+          <div class="goal-scale num">
+            <span>R$ 0</span>
+            <span>Meta: R$ 150</span>
+            <span>Teto: R$ 300</span>
+          </div>
+        </div>`;
+    };
+
+    container.innerHTML = `
+      <div class="info-bars-col">
+        ${barRow('Entradas do Mês (Salários + VA)', metrics.totalEntradas, 'var(--blue)')}
+        ${barRow('Contas Fixas + Cartões (Dia 10)', metrics.totalContas, '#64748B')}
+        ${barRow('Alimentação / Casa (VA + Débito)', metrics.verbaAlimentacao, 'var(--emerald)')}
+      </div>
+      <div class="goal-box">
+        <div class="goal-box-title">
+          <span>🎯 Saldo Livre Individual — Meta Pós-Reforma</span>
+          <span class="badge badge-emerald">Teto R$ 300/pessoa</span>
+        </div>
+        ${goalBar('Raquel Livre', metrics.raquelLivre)}
+        ${goalBar('Pedro Livre', metrics.pedroLivre)}
+      </div>
+    `;
+  }
+
+  function renderFeaturedPotes(totalPotes) {
+    const svg = document.getElementById('potes-donut-svg');
+    const listEl = document.getElementById('potes-featured-list');
+    const centerLabel = document.querySelector('.donut-center-label');
+    const centerVal = document.getElementById('donut-center-val');
+    const centerPct = document.getElementById('donut-center-pct');
+    const tooltip = document.getElementById('donut-tooltip');
+
+    const radius = 108;
+    const strokeWidth = 40;
+    const cx = 150;
+    const cy = 150;
+    const circumference = 2 * Math.PI * radius;
+
+    const nonZero = state.potes.filter((p) => (Number(p.valor) || 0) > 0);
+    let offset = 0;
+
+    if (totalPotes <= 0 || nonZero.length === 0) {
+      svg.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="none" stroke="#E2E8F0" stroke-width="${strokeWidth}" />`;
+    } else {
+      svg.innerHTML = nonZero
+        .map((p) => {
+          const val = Number(p.valor) || 0;
+          const frac = val / totalPotes;
+          const dash = frac * circumference;
+          const gap = circumference - dash;
+          const circle = `
+            <circle
+              class="donut-slice ${activePoteId === p.id ? 'active' : ''}"
+              data-pote-id="${p.id}"
+              cx="${cx}" cy="${cy}" r="${radius}"
+              fill="none"
+              stroke="${p.cor}"
+              stroke-width="${strokeWidth}"
+              stroke-dasharray="${dash} ${gap}"
+              stroke-dashoffset="${-offset}"
+            />`;
+          offset += dash;
+          return circle;
+        })
+        .join('');
+    }
+
+    const setCenterDefault = () => {
+      centerLabel.textContent = 'Total Potes';
+      centerVal.textContent = fmtBRL(totalPotes);
+      centerPct.textContent = '100%';
+      tooltip.classList.add('hidden');
+    };
+
+    const highlightPote = (poteId) => {
+      const p = state.potes.find((x) => x.id === poteId);
+      if (!p) return;
+      const val = Number(p.valor) || 0;
+      const pct = totalPotes > 0 ? ((val / totalPotes) * 100).toFixed(1) : '0.0';
+      centerLabel.textContent = p.nome;
+      centerVal.textContent = fmtBRL(val);
+      centerPct.textContent = `${pct}%`;
+      tooltip.textContent = `${p.nome}: ${fmtBRL(val)} (${pct}%)`;
+      tooltip.classList.remove('hidden');
+      svg.querySelectorAll('.donut-slice').forEach((el) => {
+        el.classList.toggle('active', el.dataset.poteId === poteId);
+      });
+      listEl.querySelectorAll('.pote-featured-row').forEach((el) => {
+        el.classList.toggle('active', el.dataset.poteId === poteId);
+      });
+    };
+
+    setCenterDefault();
+
+    listEl.innerHTML = state.potes
+      .map((p) => {
+        const val = Number(p.valor) || 0;
+        const pct = totalPotes > 0 ? ((val / totalPotes) * 100).toFixed(1) : '0.0';
+        return `
+          <div class="pote-featured-row" data-pote-id="${p.id}">
+            <div class="pote-featured-top">
+              <div class="pote-featured-name">
+                <span class="legend-dot" style="background:${p.cor}"></span>
+                <span>${escapeHtml(p.nome)}</span>
+              </div>
+              <span class="pote-featured-pct num">${pct}%</span>
+            </div>
+            <div class="pote-featured-bottom">
+              <span class="pote-featured-val num">${fmtBRL(val)}</span>
+              <div class="pote-quick-btns">
+                <button type="button" class="btn btn-primary btn-xs" data-quick-aporte="${p.id}">+ Aporte</button>
+                <button type="button" class="btn-icon" data-quick-edit="${p.id}" title="Editar pote">✎</button>
+              </div>
+            </div>
+          </div>`;
+      })
+      .join('');
+
+    svg.querySelectorAll('.donut-slice').forEach((el) => {
+      el.addEventListener('mouseenter', () => highlightPote(el.dataset.poteId));
+      el.addEventListener('click', () => {
+        activePoteId = activePoteId === el.dataset.poteId ? null : el.dataset.poteId;
+        if (activePoteId) highlightPote(activePoteId);
+        else setCenterDefault();
+      });
+      el.addEventListener('mouseleave', () => {
+        if (!activePoteId) setCenterDefault();
+      });
+    });
+
+    listEl.querySelectorAll('.pote-featured-row').forEach((el) => {
+      el.addEventListener('mouseenter', () => highlightPote(el.dataset.poteId));
+      el.addEventListener('mouseleave', () => {
+        if (!activePoteId) setCenterDefault();
+      });
+    });
+
+    listEl.querySelectorAll('[data-quick-aporte]').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        openPoteMoveModal(btn.dataset.quickAporte, 'aporte');
+      };
+    });
+
+    listEl.querySelectorAll('[data-quick-edit]').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        openPoteEditModal(btn.dataset.quickEdit);
+      };
+    });
+  }
+
+  // =========================
+  // ABA 2: POTES (NUBANK / CDI)
+  // =========================
+  function renderPotesTab() {
+    const grid = document.getElementById('potes-grid');
+    const total = state.potes.reduce((s, p) => s + (Number(p.valor) || 0), 0);
+    document.getElementById('potes-tab-total').textContent = fmtBRL(total);
+
+    grid.innerHTML = state.potes
+      .map((p) => `
+        <article class="pote-card">
+          <div class="pote-head">
+            <div class="pote-title-wrap">
+              <span class="pote-color-bar" style="background:${p.cor}"></span>
+              <span>${escapeHtml(p.nome)}</span>
+            </div>
+            <button type="button" class="btn-icon" data-edit-pote="${p.id}" title="Editar nome/valor">✎</button>
+          </div>
+          <div class="pote-balance num">${fmtBRL(p.valor)}</div>
+          <div class="pote-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-aporte="${p.id}">+ Aporte</button>
+            <button type="button" class="btn btn-soft btn-sm" data-retirada="${p.id}">− Retirada</button>
+            <button type="button" class="btn btn-danger-outline btn-sm" data-del-pote="${p.id}" title="Excluir pote">🗑</button>
+          </div>
+        </article>
+      `)
+      .join('');
+
+    grid.querySelectorAll('[data-aporte]').forEach((btn) => {
+      btn.onclick = () => openPoteMoveModal(btn.dataset.aporte, 'aporte');
+    });
+    grid.querySelectorAll('[data-retirada]').forEach((btn) => {
+      btn.onclick = () => openPoteMoveModal(btn.dataset.retirada, 'retirada');
+    });
+    grid.querySelectorAll('[data-edit-pote]').forEach((btn) => {
+      btn.onclick = () => openPoteEditModal(btn.dataset.editPote);
+    });
+    grid.querySelectorAll('[data-del-pote]').forEach((btn) => {
+      btn.onclick = () => {
+        if (state.potes.length <= 1) return showToast('Mantenha ao menos um pote.');
+        state.potes = state.potes.filter((p) => p.id !== btn.dataset.delPote);
+        saveState();
+        renderAll();
+        showToast('Pote removido.');
+      };
+    });
+  }
+
+  function openPoteMoveModal(poteId, tipo) {
+    const pote = state.potes.find((p) => p.id === poteId);
+    if (!pote) return;
+    const isAporte = tipo === 'aporte';
+    openModal(
+      `${isAporte ? 'Adicionar Aporte' : 'Registrar Retirada'} — ${pote.nome}`,
+      `
+        <p class="card-desc" style="margin-bottom:12px;">Saldo atual: <strong class="num">${fmtBRL(pote.valor)}</strong></p>
+        <div class="field-group">
+          <label for="modal-move-val">Valor (R$)</label>
+          <input type="number" step="0.01" min="0.01" id="modal-move-val" required autofocus />
+        </div>
+      `,
+      () => {
+        const val = parseFloat(document.getElementById('modal-move-val').value) || 0;
+        if (val <= 0) return;
+        pote.valor = isAporte
+          ? Number(pote.valor) + val
+          : Math.max(0, Number(pote.valor) - val);
+        saveState();
+        renderAll();
+        showToast(`${isAporte ? 'Aporte' : 'Retirada'} de ${fmtBRL(val)} registrado!`);
+      }
+    );
+  }
+
+  function openPoteEditModal(poteId) {
+    const pote = poteId ? state.potes.find((p) => p.id === poteId) : null;
+    openModal(
+      pote ? `Editar Pote — ${pote.nome}` : 'Novo Pote (Nubank / CDI)',
+      `
+        <div class="field-group">
+          <label for="modal-pote-nome">Nome do Pote</label>
+          <input type="text" id="modal-pote-nome" value="${pote ? escapeHtml(pote.nome) : ''}" required />
+        </div>
+        <div class="field-group">
+          <label for="modal-pote-valor">Valor Atual (R$)</label>
+          <input type="number" step="0.01" min="0" id="modal-pote-valor" value="${pote ? pote.valor : 0}" required />
+        </div>
+      `,
+      () => {
+        const nome = document.getElementById('modal-pote-nome').value.trim();
+        const valor = parseFloat(document.getElementById('modal-pote-valor').value) || 0;
+        if (!nome) return;
+        if (pote) {
+          pote.nome = nome;
+          pote.valor = valor;
+        } else {
+          state.potes.push({
+            id: uid(),
+            nome,
+            valor,
+            cor: POTE_COLORS[state.potes.length % POTE_COLORS.length]
+          });
+        }
+        saveState();
+        renderAll();
+        showToast(pote ? 'Pote atualizado!' : 'Novo pote adicionado!');
+      }
+    );
+  }
+
+  // =========================
+  // ABA 3: SALÁRIOS E DIVISÃO
+  // =========================
+  function renderSalariosTab() {
+    const m = getMonthData();
+    const metrics = calcMonthMetrics(m);
+
+    document.getElementById('salarios-tab-total').textContent = fmtBRL(metrics.totalEntradas);
+    document.getElementById('va-santa-casa').value = m.va.santaCasa;
+    document.getElementById('va-unimed').value = m.va.unimed;
+    document.getElementById('va-subtotal').textContent = fmtBRL(metrics.totalVA);
+    document.getElementById('va-debito-ref').textContent = fmtBRL(metrics.debitoAlimValor);
+    document.getElementById('va-verba-final').textContent = fmtBRL(metrics.verbaAlimentacao);
+    document.getElementById('va-total-badge').textContent = `Verba Total: ${fmtBRL(metrics.verbaAlimentacao)}`;
+
+    document.getElementById('salario-raquel').value = m.raquel.salario;
+    document.getElementById('salario-pedro').value = m.pedro.salario;
+
+    renderAllocList('raquel', m.raquel, metrics.raquelAloc, metrics.raquelLivre);
+    renderAllocList('pedro', m.pedro, metrics.pedroAloc, metrics.pedroRestante, metrics.pedroLivre);
+  }
+
+  function renderAllocList(personKey, personObj, totalAloc, restante, pedroLivreExplicit) {
+    const listEl = document.getElementById(`alocacoes-${personKey}`);
+    const summaryEl = document.getElementById(`resumo-${personKey}`);
+
+    listEl.innerHTML = personObj.alocacoes
+      .map((a) => `
+        <div class="alloc-row ${a.pago ? 'is-paid' : ''}">
+          <input type="text" value="${escapeHtml(a.nome)}" data-alloc-name="${personKey}:${a.id}" />
+          <input type="number" step="0.01" min="0" value="${a.valor}" class="num" data-alloc-val="${personKey}:${a.id}" />
+          <button type="button" class="btn-pay-toggle ${a.pago ? 'paid' : ''}" data-alloc-paid="${personKey}:${a.id}">
+            ${a.pago ? '✓ Pago' : 'Pendente'}
+          </button>
+          <button type="button" class="btn-icon" data-alloc-del="${personKey}:${a.id}" title="Remover">✕</button>
+        </div>
+      `)
+      .join('');
+
+    if (personKey === 'raquel') {
+      summaryEl.innerHTML = `Alocado: <strong>${fmtBRL(totalAloc)}</strong> · Saldo Livre: <strong>${fmtBRL(restante)}</strong>`;
+    } else {
+      summaryEl.innerHTML = `Alocado: <strong>${fmtBRL(totalAloc)}</strong> · Pedro Livre: <strong>${fmtBRL(pedroLivreExplicit)}</strong> · Não alocado: <strong>${fmtBRL(restante)}</strong>`;
+    }
+
+    listEl.querySelectorAll('[data-alloc-name]').forEach((inp) => {
+      inp.onchange = () => {
+        const [pk, id] = inp.dataset.allocName.split(':');
+        const item = getMonthData()[pk].alocacoes.find((x) => x.id === id);
+        if (item) { item.nome = inp.value; saveState(); renderHeaderKPIs(); renderPanoramica(); }
+      };
+    });
+
+    listEl.querySelectorAll('[data-alloc-val]').forEach((inp) => {
+      inp.onchange = () => {
+        const [pk, id] = inp.dataset.allocVal.split(':');
+        const item = getMonthData()[pk].alocacoes.find((x) => x.id === id);
+        if (item) { item.valor = parseFloat(inp.value) || 0; saveState(); renderAll(); }
+      };
+    });
+
+    listEl.querySelectorAll('[data-alloc-paid]').forEach((btn) => {
+      btn.onclick = () => {
+        const [pk, id] = btn.dataset.allocPaid.split(':');
+        const item = getMonthData()[pk].alocacoes.find((x) => x.id === id);
+        if (item) { item.pago = !item.pago; saveState(); renderSalariosTab(); }
+      };
+    });
+
+    listEl.querySelectorAll('[data-alloc-del]').forEach((btn) => {
+      btn.onclick = () => {
+        const [pk, id] = btn.dataset.allocDel.split(':');
+        const m = getMonthData();
+        m[pk].alocacoes = m[pk].alocacoes.filter((x) => x.id !== id);
+        saveState();
+        renderAll();
+      };
+    });
+  }
+
+  // =========================
+  // ABA 4: CONTAS E CARTÕES (DIA 10)
+  // =========================
+  function renderChecklistTab() {
+    const m = getMonthData();
+    const grid = document.getElementById('checklist-grid');
+
+    const totalCount = m.contas.length;
+    const paidCount = m.contas.filter((c) => c.pago).length;
+    const paidTotal = m.contas.filter((c) => c.pago).reduce((s, c) => s + (Number(c.valor) || 0), 0);
+    const allTotal = m.contas.reduce((s, c) => s + (Number(c.valor) || 0), 0);
+    const remainingTotal = allTotal - paidTotal;
+    const pct = totalCount > 0 ? Math.round((paidCount / totalCount) * 100) : 0;
+
+    document.getElementById('checklist-progress-text').textContent = `${paidCount} de ${totalCount} pagas`;
+    document.getElementById('checklist-paid-total').textContent = fmtBRL(paidTotal);
+    document.getElementById('checklist-remaining-total').textContent = fmtBRL(remainingTotal);
+    document.getElementById('checklist-all-total').textContent = fmtBRL(allTotal);
+    document.getElementById('checklist-progress-bar').style.width = `${pct}%`;
+
+    grid.innerHTML = m.contas
+      .map((c) => `
+        <article class="bill-card ${c.pago ? 'paid' : ''}">
+          <div class="bill-info">
+            <h4>${escapeHtml(c.nome)}</h4>
+            <div class="bill-meta">Vencimento: ${escapeHtml(c.vencimento || '10/01/2027')}</div>
+            <div class="bill-amount num">${fmtBRL(c.valor)}</div>
+          </div>
+          <div class="bill-actions">
+            <button type="button" class="btn-pay-toggle ${c.pago ? 'paid' : ''}" data-toggle-bill="${c.id}">
+              ${c.pago ? '✓ Pago' : 'Não pago'}
+            </button>
+            <div>
+              <button type="button" class="btn-icon" data-edit-bill="${c.id}" title="Editar">✎</button>
+              <button type="button" class="btn-icon" data-del-bill="${c.id}" title="Excluir">✕</button>
+            </div>
+          </div>
+        </article>
+      `)
+      .join('');
+
+    grid.querySelectorAll('[data-toggle-bill]').forEach((btn) => {
+      btn.onclick = () => {
+        const bill = getMonthData().contas.find((x) => x.id === btn.dataset.toggleBill);
+        if (bill) {
+          bill.pago = !bill.pago;
+          saveState();
+          renderChecklistTab();
+          renderHeaderKPIs();
+        }
+      };
+    });
+
+    grid.querySelectorAll('[data-edit-bill]').forEach((btn) => {
+      btn.onclick = () => openBillModal(btn.dataset.editBill);
+    });
+
+    grid.querySelectorAll('[data-del-bill]').forEach((btn) => {
+      btn.onclick = () => {
+        const mData = getMonthData();
+        mData.contas = mData.contas.filter((x) => x.id !== btn.dataset.delBill);
+        saveState();
+        renderAll();
+        showToast('Conta removida.');
+      };
+    });
+  }
+
+  function openBillModal(billId) {
+    const bill = billId ? getMonthData().contas.find((c) => c.id === billId) : null;
+    openModal(
+      bill ? 'Editar Conta' : 'Nova Conta (Dia 10)',
+      `
+        <div class="field-group">
+          <label for="modal-bill-nome">Descrição</label>
+          <input type="text" id="modal-bill-nome" value="${bill ? escapeHtml(bill.nome) : ''}" required />
+        </div>
+        <div class="field-group">
+          <label for="modal-bill-valor">Valor (R$)</label>
+          <input type="number" step="0.01" min="0" id="modal-bill-valor" value="${bill ? bill.valor : 0}" required />
+        </div>
+        <div class="field-group">
+          <label for="modal-bill-venc">Vencimento</label>
+          <input type="text" id="modal-bill-venc" value="${bill ? escapeHtml(bill.vencimento) : '10/01/2027'}" />
+        </div>
+      `,
+      () => {
+        const nome = document.getElementById('modal-bill-nome').value.trim();
+        const valor = parseFloat(document.getElementById('modal-bill-valor').value) || 0;
+        const vencimento = document.getElementById('modal-bill-venc').value.trim() || '10/01/2027';
+        if (!nome) return;
+        if (bill) {
+          bill.nome = nome;
+          bill.valor = valor;
+          bill.vencimento = vencimento;
+        } else {
+          getMonthData().contas.push({ id: uid(), nome, valor, vencimento, pago: false });
+        }
+        saveState();
+        renderAll();
+        showToast(bill ? 'Conta atualizada!' : 'Conta adicionada!');
+      }
+    );
+  }
+
+  // =========================
+  // ABA 5: FATURAS E CATEGORIAS
+  // =========================
+  function renderFaturasTab() {
+    const m = getMonthData();
+    const renderCardList = (cardKey, listId, totalId) => {
+      const items = m.faturas[cardKey] || [];
+      const total = items.reduce((s, i) => s + (Number(i.valor) || 0), 0);
+      document.getElementById(totalId).textContent = fmtBRL(total);
+
+      document.getElementById(listId).innerHTML = items.length === 0
+        ? '<p class="card-desc">Nenhum lançamento neste cartão.</p>'
+        : items
+            .map((item) => `
+              <div class="invoice-item ${item.alerta ? 'is-alert' : ''}">
+                <div>
+                  <div class="invoice-item-title">
+                    ${item.alerta ? '⚠️ ' : ''}${escapeHtml(item.descricao)}
+                  </div>
+                  <div class="invoice-item-cat">${escapeHtml(item.categoria)}</div>
+                </div>
+                <div class="invoice-item-right num">
+                  <span>${fmtBRL(item.valor)}</span>
+                  <button type="button" class="btn-icon" data-del-inv="${cardKey}:${item.id}" title="Excluir">✕</button>
+                </div>
+              </div>
+            `)
+            .join('');
+      return total;
+    };
+
+    const totalInter = renderCardList('inter', 'lista-fatura-inter', 'total-fatura-inter');
+    const totalNubank = renderCardList('nubank', 'lista-fatura-nubank', 'total-fatura-nubank');
+    document.getElementById('total-faturas-geral').textContent = `Total: ${fmtBRL(totalInter + totalNubank)}`;
+
+    document.querySelectorAll('[data-del-inv]').forEach((btn) => {
+      btn.onclick = () => {
+        const [cardKey, id] = btn.dataset.delInv.split(':');
+        m.faturas[cardKey] = m.faturas[cardKey].filter((x) => x.id !== id);
+        saveState();
+        renderFaturasTab();
+        showToast('Lançamento removido.');
+      };
+    });
+
+    const catTotals = {};
+    [...(m.faturas.inter || []), ...(m.faturas.nubank || [])].forEach((item) => {
+      const cat = item.categoria || 'Outros';
+      catTotals[cat] = (catTotals[cat] || 0) + (Number(item.valor) || 0);
+    });
+
+    const catGrid = document.getElementById('categorias-resumo');
+    catGrid.innerHTML = Object.entries(catTotals)
+      .sort((a, b) => b[1] - a[1])
+      .map(([cat, val]) => `
+        <div class="cat-pill-card">
+          <span>${escapeHtml(cat)}</span>
+          <strong class="num">${fmtBRL(val)}</strong>
+        </div>
+      `)
+      .join('');
+  }
+
+  function openNewInvoiceItemModal() {
+    openModal(
+      'Novo Gasto na Fatura',
+      `
+        <div class="field-group">
+          <label for="modal-inv-card">Cartão</label>
+          <select id="modal-inv-card">
+            <option value="inter">Inter</option>
+            <option value="nubank">Nubank</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="modal-inv-desc">Descrição</label>
+          <input type="text" id="modal-inv-desc" placeholder="Ex: Mercado, Farmácia..." required />
+        </div>
+        <div class="field-group">
+          <label for="modal-inv-cat">Categoria</label>
+          <select id="modal-inv-cat">
+            <option value="Alimentação e Casa">Alimentação e Casa</option>
+            <option value="Casa / Reforma">Casa / Reforma</option>
+            <option value="Saúde">Saúde</option>
+            <option value="Lazer">Lazer</option>
+            <option value="Estudos">Estudos</option>
+            <option value="Transporte">Transporte</option>
+            <option value="Pessoal">Pessoal</option>
+            <option value="Assinaturas">Assinaturas</option>
+            <option value="Diversos">Diversos</option>
+            <option value="Contestação / Alerta">Contestação / Alerta</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="modal-inv-val">Valor (R$)</label>
+          <input type="number" step="0.01" min="0.01" id="modal-inv-val" required />
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:0.84rem;font-weight:600;">
+          <input type="checkbox" id="modal-inv-alert" style="width:auto;" /> Marcar como destaque/alerta (ex: compra contestada)
+        </label>
+      `,
+      () => {
+        const card = document.getElementById('modal-inv-card').value;
+        const descricao = document.getElementById('modal-inv-desc').value.trim();
+        const categoria = document.getElementById('modal-inv-cat').value;
+        const valor = parseFloat(document.getElementById('modal-inv-val').value) || 0;
+        const alerta = document.getElementById('modal-inv-alert').checked;
+        if (!descricao || valor <= 0) return;
+
+        const m = getMonthData();
+        m.faturas[card] = m.faturas[card] || [];
+        m.faturas[card].push({ id: uid(), descricao, categoria, valor, alerta });
+        saveState();
+        renderFaturasTab();
+        showToast('Gasto adicionado!');
+      }
+    );
+  }
+
+  // =========================
+  // MODAL GENÉRICO
+  // =========================
+  function openModal(title, bodyHtml, onSave) {
+    const backdrop = document.getElementById('modal-backdrop');
+    document.getElementById('modal-title').textContent = title;
+    document.getElementById('modal-body').innerHTML = bodyHtml;
+    backdrop.classList.remove('hidden');
+
+    const form = document.getElementById('modal-form');
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      onSave();
+      closeModal();
+    };
+  }
+
+  function closeModal() {
+    document.getElementById('modal-backdrop').classList.add('hidden');
+  }
+
+  // =========================
+  // EVENTOS GLOBAIS & SIDEBAR MOBILE
+  // =========================
+  function bindEvents() {
+    const sidebar = document.getElementById('sidebar');
+    const backdrop = document.getElementById('sidebar-backdrop');
+    const closeSidebar = () => {
+      sidebar.classList.remove('open');
+      backdrop.classList.add('hidden');
+    };
+
+    document.getElementById('btn-open-sidebar').onclick = () => {
+      sidebar.classList.add('open');
+      backdrop.classList.remove('hidden');
+    };
+    document.getElementById('btn-close-sidebar').onclick = closeSidebar;
+    backdrop.onclick = closeSidebar;
+
+    // Navegação Sidebar
+    document.querySelectorAll('.nav-item').forEach((btn) => {
+      btn.onclick = () => {
+        const tab = btn.dataset.tab;
+        document.querySelectorAll('.nav-item').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(`tab-${tab}`).classList.add('active');
+        document.getElementById('current-tab-subtitle').textContent = TAB_SUBTITLES[tab] || '';
+        closeSidebar();
+      };
+    });
+
+    // Seletor de mês
+    document.getElementById('global-month-select').onchange = (e) => {
+      state.currentMonth = e.target.value;
+      saveState();
+      renderAll();
+    };
+
+    // Adicionar novo mês
+    document.getElementById('btn-add-month').onclick = () => {
+      openModal(
+        'Adicionar Novo Mês',
+        `
+          <div class="field-group">
+            <label for="modal-new-month-key">Código do Mês (AAAA-MM)</label>
+            <input type="text" id="modal-new-month-key" value="2027-02" required />
+          </div>
+          <div class="field-group">
+            <label for="modal-new-month-label">Nome de Exibição</label>
+            <input type="text" id="modal-new-month-label" value="Fevereiro 2027" required />
+          </div>
+        `,
+        () => {
+          const key = document.getElementById('modal-new-month-key').value.trim();
+          const label = document.getElementById('modal-new-month-label').value.trim();
+          if (!key || !label) return;
+          if (!state.meses[key]) {
+            const base = JSON.parse(JSON.stringify(getMonthData()));
+            base.label = label;
+            base.contas.forEach((c) => (c.pago = false));
+            base.faturas = { inter: [], nubank: [] };
+            state.meses[key] = base;
+          }
+          state.currentMonth = key;
+          saveState();
+          renderAll();
+          showToast(`Mês ${label} criado!`);
+        }
+      );
+    };
+
+    // Potes
+    document.getElementById('btn-novo-pote').onclick = () => openPoteEditModal(null);
+
+    // Salários e VA
+    document.getElementById('va-santa-casa').onchange = (e) => {
+      getMonthData().va.santaCasa = parseFloat(e.target.value) || 0;
+      saveState();
+      renderAll();
+    };
+    document.getElementById('va-unimed').onchange = (e) => {
+      getMonthData().va.unimed = parseFloat(e.target.value) || 0;
+      saveState();
+      renderAll();
+    };
+    document.getElementById('salario-raquel').onchange = (e) => {
+      getMonthData().raquel.salario = parseFloat(e.target.value) || 0;
+      saveState();
+      renderAll();
+    };
+    document.getElementById('salario-pedro').onchange = (e) => {
+      getMonthData().pedro.salario = parseFloat(e.target.value) || 0;
+      saveState();
+      renderAll();
+    };
+
+    document.querySelectorAll('[data-add-alloc]').forEach((btn) => {
+      btn.onclick = () => {
+        const pk = btn.dataset.addAlloc;
+        getMonthData()[pk].alocacoes.push({ id: uid(), nome: 'Nova alocação', valor: 0, pago: false });
+        saveState();
+        renderAll();
+      };
+    });
+
+    // Contas & Faturas
+    document.getElementById('btn-nova-conta').onclick = () => openBillModal(null);
+    document.getElementById('btn-novo-lancamento').onclick = openNewInvoiceItemModal;
+
+    // Modal close
+    document.getElementById('modal-close').onclick = closeModal;
+    document.getElementById('modal-cancel').onclick = closeModal;
+    document.getElementById('modal-backdrop').onclick = (e) => {
+      if (e.target.id === 'modal-backdrop') closeModal();
+    };
+
+    // Backup Export / Import
+    document.getElementById('btn-export-json').onclick = () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `financas-raquel-pedro-${state.currentMonth}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON exportado!');
+    };
+
+    document.getElementById('input-import-json').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!parsed.potes || !parsed.meses) throw new Error('Formato inválido');
+          state = parsed;
+          saveState();
+          renderAll();
+          showToast('Backup restaurado com sucesso!');
+        } catch (err) {
+          showToast('Erro ao importar: arquivo JSON inválido.');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    };
+
+    // Colar JSON do mês
+    document.getElementById('btn-copy-template').onclick = () => {
+      const template = {
+        mes: '2027-02',
+        label: 'Fevereiro 2027',
+        faturas: {
+          inter: [
+            { descricao: 'Mercado Semanal', categoria: 'Alimentação e Casa', valor: 450.00, alerta: false }
+          ],
+          nubank: [
+            { descricao: 'Pós-graduação', categoria: 'Estudos', valor: 70.00, alerta: false }
+          ]
+        }
+      };
+      document.getElementById('paste-month-json').value = JSON.stringify(template, null, 2);
+      showToast('Modelo JSON preenchido!');
+    };
+
+    document.getElementById('btn-apply-month-json').onclick = () => {
+      const raw = document.getElementById('paste-month-json').value.trim();
+      const statusEl = document.getElementById('json-import-status');
+      try {
+        const data = JSON.parse(raw);
+        const mesKey = data.mes || state.currentMonth;
+        if (!state.meses[mesKey]) {
+          const base = JSON.parse(JSON.stringify(getMonthData()));
+          base.label = data.label || mesKey;
+          base.contas.forEach((c) => (c.pago = false));
+          base.faturas = { inter: [], nubank: [] };
+          state.meses[mesKey] = base;
+        }
+        const target = state.meses[mesKey];
+        if (data.label) target.label = data.label;
+        if (data.va) target.va = data.va;
+        if (data.raquel) target.raquel = data.raquel;
+        if (data.pedro) target.pedro = data.pedro;
+        if (data.contas) target.contas = data.contas;
+        if (data.faturas) {
+          if (data.faturas.inter) {
+            target.faturas.inter = data.faturas.inter.map((i) => ({ id: i.id || uid(), ...i }));
+          }
+          if (data.faturas.nubank) {
+            target.faturas.nubank = data.faturas.nubank.map((i) => ({ id: i.id || uid(), ...i }));
+          }
+        }
+        state.currentMonth = mesKey;
+        saveState();
+        renderAll();
+        statusEl.textContent = `✓ Aplicado em ${target.label}!`;
+        statusEl.style.color = 'var(--emerald)';
+        showToast(`Dados de ${target.label} atualizados!`);
+      } catch (err) {
+        statusEl.textContent = '✕ JSON inválido. Verifique a formatação.';
+        statusEl.style.color = 'var(--danger)';
+      }
+    };
+
+    // Reset
+    document.getElementById('btn-reset-demo').onclick = () => {
+      if (!confirm('Deseja restaurar todos os dados iniciais de referência? Isso substituirá alterações locais.')) return;
+      state = createDefaultData();
+      saveState();
+      renderAll();
+      showToast('Dados iniciais restaurados.');
+    };
+  }
+
+  // Inicialização direta (sem tela de bloqueio)
+  bindEvents();
+  renderAll();
+})();

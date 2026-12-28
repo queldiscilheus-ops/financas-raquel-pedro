@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Finanças Raquel e Pedro</title>
+
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0F172A" />
+  <link rel="manifest" href="manifest.json" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="layout-shell">
+    <!-- BACKDROP MOBILE -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden" aria-hidden="true"></div>
+
+    <!-- MENU LATERAL FIXO (SIDEBAR) -->
+    <aside id="sidebar" class="sidebar" aria-label="Menu principal">
+      <div class="sidebar-brand">
+        <div class="brand-mark">R&amp;P</div>
+        <div>
+          <div class="brand-title">Finanças</div>
+          <div class="brand-sub">Raquel &amp; Pedro</div>
+        </div>
+        <button type="button" id="btn-close-sidebar" class="btn-icon mobile-only" aria-label="Fechar menu">✕</button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button type="button" class="nav-item active" data-tab="panoramica">
+          <span class="nav-icon">📊</span>
+          <span>Visão Panorâmica</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="potes">
+          <span class="nav-icon">🏺</span>
+          <span>Potes (Nubank / CDI)</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="salarios">
+          <span class="nav-icon">💼</span>
+          <span>Salários e Divisão</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="contas">
+          <span class="nav-icon">✅</span>
+          <span>Contas e Cartões (Dia 10)</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="faturas">
+          <span class="nav-icon">💳</span>
+          <span>Faturas e Categorias</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="backup">
+          <span class="nav-icon">💾</span>
+          <span>Backup / JSON do Mês</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-storage-note">
+          Dados salvos localmente no navegador (<code>localStorage</code>).
+        </div>
+      </div>
+    </aside>
+
+    <!-- ÁREA PRINCIPAL -->
+    <div class="main-area">
+      <!-- CABEÇALHO SUPERIOR + 4 KPIS SEMPRE VISÍVEIS -->
+      <header class="top-header">
+        <div class="top-bar">
+          <div class="top-title-group">
+            <button type="button" id="btn-open-sidebar" class="btn-hamburger mobile-only" aria-label="Abrir menu">
+              ☰
+            </button>
+            <div>
+              <h1>Finanças Raquel e Pedro</h1>
+              <p class="top-subtitle" id="current-tab-subtitle">Visão Panorâmica · Planejamento mensal e reserva</p>
+            </div>
+          </div>
+
+          <div class="top-controls">
+            <div class="month-control">
+              <label for="global-month-select" class="sr-only">Mês de referência</label>
+              <select id="global-month-select" class="select-clean" title="Selecionar mês"></select>
+              <button type="button" id="btn-add-month" class="btn btn-soft btn-sm">+ Mês</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="kpi-strip">
+          <article class="kpi-card kpi-emerald">
+            <div class="kpi-label">Total nos Potes (Nubank / CDI)</div>
+            <div class="kpi-value num" id="kpi-total-potes">R$ 0,00</div>
+            <div class="kpi-sub" id="kpi-potes-sub">Liquidez diária</div>
+          </article>
+
+          <article class="kpi-card kpi-blue">
+            <div class="kpi-label">Entradas do Mês (Salários + VA)</div>
+            <div class="kpi-value num" id="kpi-total-entradas">R$ 0,00</div>
+            <div class="kpi-sub" id="kpi-entradas-sub">Raquel + Pedro + VA</div>
+          </article>
+
+          <article class="kpi-card kpi-slate">
+            <div class="kpi-label">Contas + Cartões (Dia 10)</div>
+            <div class="kpi-value num" id="kpi-total-saidas">R$ 0,00</div>
+            <div class="kpi-sub" id="kpi-saidas-sub">Checklist do mês</div>
+          </article>
+
+          <article class="kpi-card kpi-indigo">
+            <div class="kpi-label">Saldo Livre do Mês (Raquel e Pedro)</div>
+            <div class="kpi-value num" id="kpi-saldo-livre">R$ 0,00</div>
+            <div class="kpi-sub" id="kpi-saldo-sub">Meta: R$ 150–300/pessoa</div>
+          </article>
+        </div>
+      </header>
+
+      <!-- CONTEÚDO DAS ABAS -->
+      <main class="content-wrap">
+        <!-- ABA 1: VISÃO PANORÂMICA -->
+        <section id="tab-panoramica" class="tab-panel active">
+          <!-- INFOGRÁFICO CONTAS DA CASA VS. SALDO LIVRE -->
+          <article class="card mb-20">
+            <div class="card-header">
+              <div>
+                <h2>Contas da Casa vs. Saldo Livre</h2>
+                <p class="card-desc">Comparativo direto entre entradas, contas fixas/cartões, alimentação (~R$ 1.500 com VA) e meta individual pós-reforma.</p>
+              </div>
+              <span class="badge badge-blue" id="infographic-month-badge">Mês</span>
+            </div>
+            <div id="house-infographic" class="infographic-grid"></div>
+          </article>
+
+          <!-- POTES EM DESTAQUE (PARTE DE BAIXO AMPLA) -->
+          <article class="card potes-featured-card">
+            <div class="card-header">
+              <div>
+                <h2>Potes Nubank / CDI em Destaque</h2>
+                <p class="card-desc">Passe o mouse ou clique em uma fatia. Edite ou faça aportes rápidos diretamente pela lista ao lado.</p>
+              </div>
+              <span class="badge badge-emerald num" id="chart-total-badge">R$ 0,00</span>
+            </div>
+
+            <div class="featured-donut-layout">
+              <div class="donut-stage-lg">
+                <svg id="potes-donut-svg" viewBox="0 0 300 300" class="donut-svg" role="img" aria-label="Gráfico circular dos potes"></svg>
+                <div class="donut-center">
+                  <span class="donut-center-label">Total Potes</span>
+                  <strong class="donut-center-value num" id="donut-center-val">R$ 0,00</strong>
+                  <span class="donut-center-pct num" id="donut-center-pct">100%</span>
+                </div>
+                <div id="donut-tooltip" class="donut-tooltip hidden"></div>
+              </div>
+
+              <div id="potes-featured-list" class="potes-featured-list"></div>
+            </div>
+          </article>
+        </section>
+
+        <!-- ABA 2: POTES (NUBANK / CDI) -->
+        <section id="tab-potes" class="tab-panel">
+          <div class="section-toolbar">
+            <div>
+              <h2>Potes com Liquidez Diária (Nubank / CDI)</h2>
+              <p class="card-desc">Gerencie reservas, adicione aportes ou registre retiradas. A Visão Panorâmica atualiza automaticamente.</p>
+            </div>
+            <div class="toolbar-actions">
+              <div class="total-pill">Total nos Potes: <strong class="num" id="potes-tab-total">R$ 0,00</strong></div>
+              <button type="button" id="btn-novo-pote" class="btn btn-primary">+ Novo Pote</button>
+            </div>
+          </div>
+
+          <div id="potes-grid" class="potes-grid"></div>
+        </section>
+
+        <!-- ABA 3: SALÁRIOS E DIVISÃO -->
+        <section id="tab-salarios" class="tab-panel">
+          <div class="section-toolbar">
+            <div>
+              <h2>Salários e Divisão Mensal</h2>
+              <p class="card-desc">Edite salários, alocações fixas e Vale-Alimentação para o mês selecionado.</p>
+            </div>
+            <div class="total-pill">Entradas + VA: <strong class="num" id="salarios-tab-total">R$ 0,00</strong></div>
+          </div>
+
+          <article class="card mb-20">
+            <div class="card-header">
+              <div>
+                <h3>🍽️ Vale-Alimentação &amp; Verba Mensal de Alimentação/Casa</h3>
+                <p class="card-desc">Somado à reserva/débito de R$ 1.000,00, compõe a verba mensal de Alimentação e Casa.</p>
+              </div>
+              <span class="badge badge-emerald num" id="va-total-badge">Verba Total: R$ 0,00</span>
+            </div>
+
+            <div class="va-grid">
+              <div class="field-group">
+                <label for="va-santa-casa">VA Santa Casa (R$)</label>
+                <input type="number" step="0.01" min="0" id="va-santa-casa" class="num" />
+              </div>
+              <div class="field-group">
+                <label for="va-unimed">VA Unimed Vitória (R$)</label>
+                <input type="number" step="0.01" min="0" id="va-unimed" class="num" />
+              </div>
+              <div class="va-summary-box">
+                <div>Total VA: <strong class="num" id="va-subtotal">R$ 0,00</strong></div>
+                <div>Débito Alimentação (Pedro): <strong class="num" id="va-debito-ref">R$ 1.000,00</strong></div>
+                <div class="va-highlight">Verba Alimentação/Casa: <strong class="num" id="va-verba-final">R$ 0,00</strong></div>
+              </div>
+            </div>
+          </article>
+
+          <div class="split-2">
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Raquel</h3>
+                  <p class="card-desc">Entradas e alocações fixas</p>
+                </div>
+                <div class="inline-salary-edit">
+                  <label for="salario-raquel">Salário (R$)</label>
+                  <input type="number" step="0.01" min="0" id="salario-raquel" class="input-sm num" />
+                </div>
+              </div>
+              <div id="alocacoes-raquel" class="alloc-list"></div>
+              <div class="alloc-footer">
+                <button type="button" class="btn btn-soft btn-sm" data-add-alloc="raquel">+ Adicionar alocação</button>
+                <div class="alloc-summary num" id="resumo-raquel"></div>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Pedro</h3>
+                  <p class="card-desc">Entradas e alocações fixas</p>
+                </div>
+                <div class="inline-salary-edit">
+                  <label for="salario-pedro">Salário (R$)</label>
+                  <input type="number" step="0.01" min="0" id="salario-pedro" class="input-sm num" />
+                </div>
+              </div>
+              <div id="alocacoes-pedro" class="alloc-list"></div>
+              <div class="alloc-footer">
+                <button type="button" class="btn btn-soft btn-sm" data-add-alloc="pedro">+ Adicionar alocação</button>
+                <div class="alloc-summary num" id="resumo-pedro"></div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ABA 4: CONTAS E CARTÕES (CHECKLIST DIA 10) -->
+        <section id="tab-contas" class="tab-panel">
+          <div class="section-toolbar">
+            <div>
+              <h2>Contas e Cartões — Checklist 10/01/2027</h2>
+              <p class="card-desc">Marque cada item como <strong>Pago</strong> ou <strong>Não pago</strong>. Vencimento padrão 10/01/2027 (dia 10).</p>
+            </div>
+            <button type="button" id="btn-nova-conta" class="btn btn-primary">+ Nova Conta</button>
+          </div>
+
+          <article class="card mb-20">
+            <div class="checklist-stats">
+              <div class="stat-box">
+                <span class="stat-label">Progresso</span>
+                <strong class="num" id="checklist-progress-text">0 de 0 pagas</strong>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">Já Pago no Mês</span>
+                <strong class="text-emerald num" id="checklist-paid-total">R$ 0,00</strong>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">Falta Pagar</span>
+                <strong class="text-danger num" id="checklist-remaining-total">R$ 0,00</strong>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">Total Geral</span>
+                <strong class="num" id="checklist-all-total">R$ 0,00</strong>
+              </div>
+            </div>
+            <div class="progress-track">
+              <div id="checklist-progress-bar" class="progress-fill" style="width: 0%"></div>
+            </div>
+          </article>
+
+          <div id="checklist-grid" class="checklist-grid"></div>
+        </section>
+
+        <!-- ABA 5: FATURAS E CATEGORIAS -->
+        <section id="tab-faturas" class="tab-panel">
+          <div class="section-toolbar">
+            <div>
+              <h2>Faturas e Categorias</h2>
+              <p class="card-desc">Acompanhamento detalhado das faturas Inter, Nubank e categorias da casa.</p>
+            </div>
+            <button type="button" id="btn-novo-lancamento" class="btn btn-primary">+ Novo Gasto</button>
+          </div>
+
+          <div class="info-callout">
+            <div class="callout-icon">🛒</div>
+            <div>
+              <strong>Regra da categoria Alimentação e Casa:</strong>
+              abrange mercado, proteínas, higiene pessoal, limpeza da casa, cosméticos, compras pessoais,
+              suplementação e compras da Amazon ligadas a casa/suplementos.
+            </div>
+          </div>
+
+          <div class="split-2">
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Cartão Inter</h3>
+                  <p class="card-desc">Lançamentos do mês selecionado</p>
+                </div>
+                <span class="badge badge-slate num" id="total-fatura-inter">R$ 0,00</span>
+              </div>
+              <div id="lista-fatura-inter" class="invoice-list"></div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Cartão Nubank</h3>
+                  <p class="card-desc">Lançamentos do mês selecionado</p>
+                </div>
+                <span class="badge badge-blue num" id="total-fatura-nubank">R$ 0,00</span>
+              </div>
+              <div id="lista-fatura-nubank" class="invoice-list"></div>
+            </article>
+          </div>
+
+          <article class="card mt-20">
+            <div class="card-header">
+              <div>
+                <h3>Resumo por Categoria da Casa</h3>
+                <p class="card-desc">Agrupamento automático dos lançamentos das faturas do mês.</p>
+              </div>
+              <span class="badge badge-emerald num" id="total-faturas-geral">Total: R$ 0,00</span>
+            </div>
+            <div id="categorias-resumo" class="cat-summary-grid"></div>
+          </article>
+        </section>
+
+        <!-- ABA 6: BACKUP / JSON DO MÊS -->
+        <section id="tab-backup" class="tab-panel">
+          <div class="section-toolbar">
+            <div>
+              <h2>Backup &amp; JSON do Mês</h2>
+              <p class="card-desc">Exporte seus dados em JSON, restaure backups ou cole os lançamentos categorizados do mês.</p>
+            </div>
+          </div>
+
+          <div class="split-2">
+            <article class="card">
+              <h3>💾 Backup Completo (.json)</h3>
+              <p class="card-desc">
+                Todos os dados ficam salvos apenas no <code>localStorage</code> deste navegador.
+                Faça backups periódicos para guardar seu histórico.
+              </p>
+              <div class="backup-actions">
+                <button type="button" id="btn-export-json" class="btn btn-primary">
+                  ⬇️ Exportar Backup (.json)
+                </button>
+                <label class="btn btn-soft file-btn">
+                  ⬆️ Importar Backup (.json)
+                  <input type="file" id="input-import-json" accept=".json,application/json" hidden />
+                </label>
+              </div>
+
+              <hr class="divider" />
+
+              <h3>↺ Dados de Referência</h3>
+              <p class="card-desc">Caso queira reiniciar o painel com os valores iniciais de Janeiro 2027 (base dez/2026).</p>
+              <div class="backup-actions">
+                <button type="button" id="btn-reset-demo" class="btn btn-danger-outline">Restaurar Dados Iniciais</button>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h3>📋 Colar JSON do Mês</h3>
+                  <p class="card-desc">Atualize faturas, contas ou salários de qualquer mês em segundos.</p>
+                </div>
+                <button type="button" id="btn-copy-template" class="btn btn-soft btn-sm">Copiar Modelo</button>
+              </div>
+
+              <textarea
+                id="paste-month-json"
+                class="json-textarea"
+                rows="11"
+                placeholder='Cole aqui o JSON do mês (ex: {"mes": "2027-01", "label": "Janeiro 2027", "faturas": { "inter": [...], "nubank": [...] }})'
+              ></textarea>
+
+              <div class="backup-actions mt-12">
+                <button type="button" id="btn-apply-month-json" class="btn btn-primary">
+                  ⚡ Aplicar JSON do Mês
+                </button>
+                <span id="json-import-status" class="status-msg"></span>
+              </div>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL GENÉRICO -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-title">Título</h3>
+        <button type="button" id="modal-close" class="btn-icon" aria-label="Fechar">✕</button>
+      </div>
+      <form id="modal-form">
+        <div id="modal-body" class="modal-body"></div>
+        <div class="modal-footer">
+          <button type="button" id="modal-cancel" class="btn btn-soft">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
