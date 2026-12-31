@@ -65,6 +65,10 @@
       const val = parseBRLInput(inputEl.value);
       if (onValueChange) onValueChange(val, false);
     };
+    inputEl.onchange = () => {
+      const val = parseBRLInput(inputEl.value);
+      if (onValueChange) onValueChange(val, true);
+    };
     inputEl.onpaste = () => {
       setTimeout(() => {
         const val = parseBRLInput(inputEl.value);
@@ -124,10 +128,12 @@
           notas: '',
           va: {
             santaCasa: 200.00,
-            unimed: 300.00
+            unimed: 300.00,
+            debitoAlimentacao: 1000.00
           },
           raquel: {
             salario: 2100.00,
+            entradasExtras: [],
             alocacoes: [
               { id: 'r1', nome: 'Dízimo', valor: 210.00, pago: false },
               { id: 'r2', nome: 'Oferta', valor: 95.00, pago: false },
@@ -138,15 +144,16 @@
             ]
           },
           pedro: {
-            salario: 5454.00,
+            santaCasa: 0.00,
+            unimed: 0.00,
+            entradasExtras: [],
             alocacoes: [
               { id: 'pe1', nome: 'Dízimo', valor: 600.00, pago: false },
               { id: 'pe2', nome: 'Oferta', valor: 243.00, pago: false },
               { id: 'pe3', nome: 'Casa/Financiamento', valor: 1460.00, pago: false },
               { id: 'pe4', nome: 'Alimentação', valor: 1000.00, pago: false },
               { id: 'pe5', nome: 'Reposição', valor: 386.00, pago: true },
-              { id: 'pe6', nome: 'Contas', valor: 900.00, pago: false },
-              { id: 'pe7', nome: 'Pedro Livre', valor: 150.00, pago: false }
+              { id: 'pe6', nome: 'Contas', valor: 900.00, pago: false }
             ]
           },
           contas: [
@@ -201,9 +208,85 @@
     'Contestação / Alerta': 'Compra Contestada (Alerta)'
   };
 
+  function normalizeMonthData(m) {
+    if (!m || typeof m !== 'object') return m;
+
+    if (typeof m.notas !== 'string') m.notas = '';
+
+    // Vale-Alimentação
+    if (!m.va || typeof m.va !== 'object') m.va = {};
+    m.va.santaCasa = Number(m.va.santaCasa) || 0;
+    m.va.unimed = Number(m.va.unimed) || 0;
+
+    // Raquel
+    if (!m.raquel || typeof m.raquel !== 'object') m.raquel = {};
+    m.raquel.salario = Number(m.raquel.salario) || 0;
+    if (!Array.isArray(m.raquel.entradasExtras)) {
+      m.raquel.entradasExtras = [];
+    } else {
+      m.raquel.entradasExtras = m.raquel.entradasExtras.map((e) => ({
+        id: e.id || uid(),
+        nome: typeof e.nome === 'string' ? e.nome : '',
+        valor: Number(e.valor) || 0
+      }));
+    }
+    if (!Array.isArray(m.raquel.alocacoes)) m.raquel.alocacoes = [];
+
+    // Pedro (salários separados + extras)
+    if (!m.pedro || typeof m.pedro !== 'object') m.pedro = {};
+    if (!Array.isArray(m.pedro.entradasExtras)) {
+      m.pedro.entradasExtras = [];
+    } else {
+      m.pedro.entradasExtras = m.pedro.entradasExtras.map((e) => ({
+        id: e.id || uid(),
+        nome: typeof e.nome === 'string' ? e.nome : '',
+        valor: Number(e.valor) || 0
+      }));
+    }
+
+    if (m.pedro.santaCasa === undefined && m.pedro.unimed === undefined) {
+      const legacySal = Number(m.pedro.salario) || 0;
+      m.pedro.santaCasa = 0;
+      m.pedro.unimed = 0;
+      if (legacySal > 0) {
+        m.pedro.entradasExtras.push({
+          id: 'legacy-pedro-sal',
+          nome: 'Salário anterior (dividir em Santa Casa / Unimed)',
+          valor: legacySal
+        });
+      }
+    } else {
+      m.pedro.santaCasa = Number(m.pedro.santaCasa) || 0;
+      m.pedro.unimed = Number(m.pedro.unimed) || 0;
+    }
+    delete m.pedro.salario;
+
+    if (!Array.isArray(m.pedro.alocacoes)) m.pedro.alocacoes = [];
+    // Remove alocação fixa antiga "Pedro Livre" (pe7) para não distorcer Saldo Livre = Entradas - Alocado
+    m.pedro.alocacoes = m.pedro.alocacoes.filter(
+      (a) => !(a.id === 'pe7' && /^pedro livre$/i.test(String(a.nome || '').trim()))
+    );
+
+    // Débito Alimentação (Pedro) editável por mês, sem fallback fixo
+    if (m.va.debitoAlimentacao === undefined || m.va.debitoAlimentacao === null) {
+      const alimItem = m.pedro.alocacoes.find((a) => /alimenta/i.test(a.nome));
+      m.va.debitoAlimentacao = alimItem ? (Number(alimItem.valor) || 0) : 0;
+    } else {
+      m.va.debitoAlimentacao = Number(m.va.debitoAlimentacao) || 0;
+    }
+
+    if (!Array.isArray(m.contas)) m.contas = [];
+    if (!m.faturas || typeof m.faturas !== 'object') m.faturas = { inter: [], nubank: [] };
+    if (!Array.isArray(m.faturas.inter)) m.faturas.inter = [];
+    if (!Array.isArray(m.faturas.nubank)) m.faturas.nubank = [];
+
+    return m;
+  }
+
   function migrateCategories(data) {
     if (!data || !data.meses) return data;
     Object.values(data.meses).forEach((m) => {
+      normalizeMonthData(m);
       if (!m.faturas) return;
       ['inter', 'nubank'].forEach((card) => {
         (m.faturas[card] || []).forEach((item) => {
@@ -246,29 +329,37 @@
   // CÁLCULOS FINANCEIROS
   // =========================
   function calcMonthMetrics(m) {
+    normalizeMonthData(m);
     const totalPotes = state.potes.reduce((s, p) => s + (Number(p.valor) || 0), 0);
     const totalVA = (Number(m.va.santaCasa) || 0) + (Number(m.va.unimed) || 0);
-    const totalSalarios = (Number(m.raquel.salario) || 0) + (Number(m.pedro.salario) || 0);
+
+    const raquelSalario = Number(m.raquel.salario) || 0;
+    const raquelExtras = m.raquel.entradasExtras.reduce((s, e) => s + (Number(e.valor) || 0), 0);
+    const raquelEntradas = raquelSalario + raquelExtras;
+
+    const pedroSantaCasa = Number(m.pedro.santaCasa) || 0;
+    const pedroUnimed = Number(m.pedro.unimed) || 0;
+    const pedroExtras = m.pedro.entradasExtras.reduce((s, e) => s + (Number(e.valor) || 0), 0);
+    const pedroEntradas = pedroSantaCasa + pedroUnimed + pedroExtras;
+
+    const totalSalarios = raquelEntradas + pedroEntradas;
     const totalEntradas = totalSalarios + totalVA;
     const totalContas = m.contas.reduce((s, c) => s + (Number(c.valor) || 0), 0);
 
     const raquelAloc = m.raquel.alocacoes.reduce((s, a) => s + (Number(a.valor) || 0), 0);
-    const raquelLivre = Math.max(0, (Number(m.raquel.salario) || 0) - raquelAloc);
+    const raquelLivre = raquelEntradas - raquelAloc;
 
     const pedroAloc = m.pedro.alocacoes.reduce((s, a) => s + (Number(a.valor) || 0), 0);
-    const pedroLivreItem = m.pedro.alocacoes.find((a) => /livre/i.test(a.nome));
-    const pedroLivre = pedroLivreItem
-      ? Number(pedroLivreItem.valor) || 0
-      : Math.max(0, (Number(m.pedro.salario) || 0) - pedroAloc);
-    const pedroRestante = (Number(m.pedro.salario) || 0) - pedroAloc;
+    const pedroLivre = pedroEntradas - pedroAloc;
 
-    const debitoAlim = m.pedro.alocacoes.find((a) => /alimenta/i.test(a.nome));
-    const debitoAlimValor = debitoAlim ? Number(debitoAlim.valor) || 0 : 1000;
+    const debitoAlimValor = Number(m.va.debitoAlimentacao) || 0;
     const verbaAlimentacao = totalVA + debitoAlimValor;
 
     return {
       totalPotes,
       totalVA,
+      raquelEntradas,
+      pedroEntradas,
       totalSalarios,
       totalEntradas,
       totalContas,
@@ -276,7 +367,6 @@
       raquelLivre,
       pedroAloc,
       pedroLivre,
-      pedroRestante,
       saldoLivreTotal: raquelLivre + pedroLivre,
       debitoAlimValor,
       verbaAlimentacao
@@ -312,13 +402,15 @@
     document.getElementById('kpi-potes-sub').textContent = `${state.potes.length} potes ativos`;
 
     document.getElementById('kpi-total-entradas').textContent = fmtBRL(metrics.totalEntradas);
-    document.getElementById('kpi-entradas-sub').textContent = `Salários ${fmtBRL(metrics.totalSalarios)} + VA ${fmtBRL(metrics.totalVA)}`;
+    document.getElementById('kpi-entradas-sub').textContent = `Raquel ${fmtBRL(metrics.raquelEntradas)} · Pedro ${fmtBRL(metrics.pedroEntradas)} · VA ${fmtBRL(metrics.totalVA)}`;
 
     document.getElementById('kpi-total-saidas').textContent = fmtBRL(metrics.totalContas);
     const pagas = m.contas.filter((c) => c.pago).length;
     document.getElementById('kpi-saidas-sub').textContent = `${pagas} de ${m.contas.length} contas pagas`;
 
-    document.getElementById('kpi-saldo-livre').textContent = fmtBRL(metrics.saldoLivreTotal);
+    const kpiSaldoEl = document.getElementById('kpi-saldo-livre');
+    kpiSaldoEl.textContent = fmtBRL(metrics.saldoLivreTotal);
+    kpiSaldoEl.classList.toggle('text-danger', metrics.saldoLivreTotal < 0);
     document.getElementById('kpi-saldo-sub').textContent = `Raquel ${fmtBRL(metrics.raquelLivre)} · Pedro ${fmtBRL(metrics.pedroLivre)}`;
   }
 
@@ -413,20 +505,24 @@
 
     const goalBar = (nome, valor) => {
       const teto = 300;
-      const pct = Math.min(100, (valor / teto) * 100).toFixed(1);
+      const pct = Math.min(100, Math.max(0, (valor / teto) * 100)).toFixed(1);
+      const isNegative = valor < 0;
       const inGoal = valor >= 150 && valor <= 300;
       const over = valor > 300;
-      const statusText = over
-        ? 'Acima do teto (R$ 300)'
-        : inGoal
-          ? 'Dentro da meta (R$ 150–300)'
-          : 'Abaixo de R$ 150';
-      const fillColor = over ? 'var(--danger)' : 'var(--emerald)';
+      const statusText = isNegative
+        ? 'Saldo negativo (revisar)'
+        : over
+          ? 'Acima do teto (R$ 300)'
+          : inGoal
+            ? 'Dentro da meta (R$ 150–300)'
+            : 'Abaixo de R$ 150';
+      const statusColor = isNegative || over ? 'var(--danger)' : 'var(--emerald)';
+      const fillColor = isNegative || over ? 'var(--danger)' : 'var(--emerald)';
       return `
         <div class="goal-person-row">
           <div class="info-bar-head">
-            <span>${nome}: <strong class="num">${fmtBRL(valor)}</strong></span>
-            <span style="color:${over ? 'var(--danger)' : 'var(--emerald)'}; font-size:0.76rem; font-weight:700;">${statusText}</span>
+            <span>${nome}: <strong class="num" style="color:${isNegative ? 'var(--danger)' : 'var(--text)'};">${fmtBRL(valor)}</strong></span>
+            <span style="color:${statusColor}; font-size:0.76rem; font-weight:700;">${statusText}</span>
           </div>
           <div class="goal-track-wrap" title="Meta: R$ 150 a R$ 300">
             <div class="goal-zone"></div>
@@ -749,47 +845,138 @@
   // =========================
   // ABA 3: SALÁRIOS E DIVISÃO
   // =========================
+  function formatResumoPessoa(aloc, livre) {
+    const cls = livre < 0 ? 'text-danger' : 'text-emerald';
+    return `Alocado: <strong>${fmtBRL(aloc)}</strong> · Saldo Livre: <strong class="${cls}">${fmtBRL(livre)}</strong>`;
+  }
+
   function refreshSalariosSummaries() {
     const m = getMonthData();
     const metrics = calcMonthMetrics(m);
 
+    document.getElementById('salarios-month-label').textContent = m.label;
     document.getElementById('salarios-tab-total').textContent = fmtBRL(metrics.totalEntradas);
     document.getElementById('va-subtotal').textContent = fmtBRL(metrics.totalVA);
     document.getElementById('va-debito-ref').textContent = fmtBRL(metrics.debitoAlimValor);
     document.getElementById('va-verba-final').textContent = fmtBRL(metrics.verbaAlimentacao);
     document.getElementById('va-total-badge').textContent = `Verba Total: ${fmtBRL(metrics.verbaAlimentacao)}`;
 
-    document.getElementById('resumo-raquel').innerHTML =
-      `Alocado: <strong>${fmtBRL(metrics.raquelAloc)}</strong> · Saldo Livre: <strong>${fmtBRL(metrics.raquelLivre)}</strong>`;
-    document.getElementById('resumo-pedro').innerHTML =
-      `Alocado: <strong>${fmtBRL(metrics.pedroAloc)}</strong> · Pedro Livre: <strong>${fmtBRL(metrics.pedroLivre)}</strong> · Não alocado: <strong>${fmtBRL(metrics.pedroRestante)}</strong>`;
+    document.getElementById('total-entradas-raquel').textContent = `Entradas: ${fmtBRL(metrics.raquelEntradas)}`;
+    document.getElementById('subtotal-entradas-raquel').textContent = fmtBRL(metrics.raquelEntradas);
+    document.getElementById('total-entradas-pedro').textContent = `Entradas: ${fmtBRL(metrics.pedroEntradas)}`;
+    document.getElementById('subtotal-entradas-pedro').textContent = fmtBRL(metrics.pedroEntradas);
+
+    document.getElementById('resumo-raquel').innerHTML = formatResumoPessoa(metrics.raquelAloc, metrics.raquelLivre);
+    document.getElementById('resumo-pedro').innerHTML = formatResumoPessoa(metrics.pedroAloc, metrics.pedroLivre);
+
+    document.getElementById('casal-entradas-raquel').textContent = fmtBRL(metrics.raquelEntradas);
+    document.getElementById('casal-entradas-pedro').textContent = fmtBRL(metrics.pedroEntradas);
+    document.getElementById('casal-entradas-total').textContent = fmtBRL(metrics.totalEntradas);
+
+    const casalLivreEl = document.getElementById('casal-saldo-livre');
+    casalLivreEl.textContent = fmtBRL(metrics.saldoLivreTotal);
+    casalLivreEl.classList.toggle('text-danger', metrics.saldoLivreTotal < 0);
+    casalLivreEl.classList.toggle('text-emerald', metrics.saldoLivreTotal >= 0);
 
     renderHeaderKPIs();
     renderPanoramica();
   }
 
-  function renderSalariosTab() {
-    const m = getMonthData();
-    const metrics = calcMonthMetrics(m);
+  function renderEntradasExtras(personKey, personObj) {
+    const listEl = document.getElementById(`entradas-extras-${personKey}`);
+    if (!listEl) return;
 
-    document.getElementById('salarios-tab-total').textContent = fmtBRL(metrics.totalEntradas);
-    document.getElementById('va-santa-casa').value = fmtBRL(m.va.santaCasa);
-    document.getElementById('va-unimed').value = fmtBRL(m.va.unimed);
-    document.getElementById('va-subtotal').textContent = fmtBRL(metrics.totalVA);
-    document.getElementById('va-debito-ref').textContent = fmtBRL(metrics.debitoAlimValor);
-    document.getElementById('va-verba-final').textContent = fmtBRL(metrics.verbaAlimentacao);
-    document.getElementById('va-total-badge').textContent = `Verba Total: ${fmtBRL(metrics.verbaAlimentacao)}`;
+    const extras = personObj.entradasExtras || [];
+    listEl.innerHTML = extras
+      .map((entry) => `
+        <div class="entry-extra-row">
+          <input
+            type="text"
+            value="${escapeHtml(entry.nome)}"
+            placeholder="${personKey === 'pedro' ? 'Ex.: Plantão, 13º, extra...' : 'Ex.: Extra, reembolso, bônus...'}"
+            data-extra-name="${personKey}:${entry.id}"
+          />
+          <input
+            type="text"
+            inputmode="decimal"
+            data-currency
+            value="${fmtBRL(entry.valor)}"
+            placeholder="R$ 0,00"
+            class="num"
+            data-extra-val="${personKey}:${entry.id}"
+          />
+          <button type="button" class="btn-icon" data-extra-del="${personKey}:${entry.id}" title="Excluir entrada">✕</button>
+        </div>
+      `)
+      .join('');
 
-    document.getElementById('salario-raquel').value = fmtBRL(m.raquel.salario);
-    document.getElementById('salario-pedro').value = fmtBRL(m.pedro.salario);
+    listEl.querySelectorAll('[data-extra-name]').forEach((inp) => {
+      const updateName = () => {
+        const [pk, id] = inp.dataset.extraName.split(':');
+        const entry = getMonthData()[pk].entradasExtras.find((x) => x.id === id);
+        if (entry) {
+          entry.nome = inp.value;
+          saveState();
+        }
+      };
+      inp.oninput = updateName;
+      inp.onchange = updateName;
+    });
 
-    renderAllocList('raquel', m.raquel, metrics.raquelAloc, metrics.raquelLivre);
-    renderAllocList('pedro', m.pedro, metrics.pedroAloc, metrics.pedroRestante, metrics.pedroLivre);
+    listEl.querySelectorAll('[data-extra-val]').forEach((inp) => {
+      bindCurrencyInput(inp, (val) => {
+        const [pk, id] = inp.dataset.extraVal.split(':');
+        const entry = getMonthData()[pk].entradasExtras.find((x) => x.id === id);
+        if (entry) {
+          entry.valor = val;
+          saveState();
+          refreshSalariosSummaries();
+        }
+      });
+    });
+
+    listEl.querySelectorAll('[data-extra-del]').forEach((btn) => {
+      btn.onclick = () => {
+        const [pk, id] = btn.dataset.extraDel.split(':');
+        const m = getMonthData();
+        m[pk].entradasExtras = m[pk].entradasExtras.filter((x) => x.id !== id);
+        saveState();
+        renderSalariosTab();
+        showToast('Entrada removida.');
+      };
+    });
   }
 
-  function renderAllocList(personKey, personObj, totalAloc, restante, pedroLivreExplicit) {
+  function renderSalariosTab() {
+    const m = getMonthData();
+    normalizeMonthData(m);
+
+    const setValIfUnfocused = (id, value) => {
+      const el = document.getElementById(id);
+      if (el && document.activeElement !== el) {
+        el.value = fmtBRL(value);
+      }
+    };
+
+    setValIfUnfocused('va-santa-casa', m.va.santaCasa);
+    setValIfUnfocused('va-unimed', m.va.unimed);
+    setValIfUnfocused('va-debito-alimentacao', m.va.debitoAlimentacao);
+
+    setValIfUnfocused('salario-raquel', m.raquel.salario);
+    setValIfUnfocused('salario-pedro-santa-casa', m.pedro.santaCasa);
+    setValIfUnfocused('salario-pedro-unimed', m.pedro.unimed);
+
+    renderEntradasExtras('raquel', m.raquel);
+    renderEntradasExtras('pedro', m.pedro);
+
+    renderAllocList('raquel', m.raquel);
+    renderAllocList('pedro', m.pedro);
+
+    refreshSalariosSummaries();
+  }
+
+  function renderAllocList(personKey, personObj) {
     const listEl = document.getElementById(`alocacoes-${personKey}`);
-    const summaryEl = document.getElementById(`resumo-${personKey}`);
 
     listEl.innerHTML = personObj.alocacoes
       .map((a) => `
@@ -804,31 +991,39 @@
       `)
       .join('');
 
-    if (personKey === 'raquel') {
-      summaryEl.innerHTML = `Alocado: <strong>${fmtBRL(totalAloc)}</strong> · Saldo Livre: <strong>${fmtBRL(restante)}</strong>`;
-    } else {
-      summaryEl.innerHTML = `Alocado: <strong>${fmtBRL(totalAloc)}</strong> · Pedro Livre: <strong>${fmtBRL(pedroLivreExplicit)}</strong> · Não alocado: <strong>${fmtBRL(restante)}</strong>`;
-    }
-
     listEl.querySelectorAll('[data-alloc-name]').forEach((inp) => {
-      inp.onchange = () => {
+      const updateAllocName = () => {
         const [pk, id] = inp.dataset.allocName.split(':');
         const item = getMonthData()[pk].alocacoes.find((x) => x.id === id);
-        if (item) { item.nome = inp.value; saveState(); refreshSalariosSummaries(); }
+        if (item) {
+          item.nome = inp.value;
+          saveState();
+          refreshSalariosSummaries();
+        }
       };
+      inp.oninput = updateAllocName;
+      inp.onchange = updateAllocName;
     });
 
     listEl.querySelectorAll('[data-alloc-val]').forEach((inp) => {
-      bindCurrencyInput(inp, (val, isFinal) => {
+      bindCurrencyInput(inp, (val) => {
         const [pk, id] = inp.dataset.allocVal.split(':');
-        const item = getMonthData()[pk].alocacoes.find((x) => x.id === id);
+        const m = getMonthData();
+        const item = m[pk].alocacoes.find((x) => x.id === id);
         if (item) {
           item.valor = val;
+          if (pk === 'pedro' && /alimenta/i.test(item.nome)) {
+            const alimMatches = m.pedro.alocacoes.filter((a) => /alimenta/i.test(a.nome));
+            if (alimMatches.length === 1) {
+              m.va.debitoAlimentacao = val;
+              const debitoInp = document.getElementById('va-debito-alimentacao');
+              if (debitoInp && document.activeElement !== debitoInp) {
+                debitoInp.value = fmtBRL(val);
+              }
+            }
+          }
           saveState();
           refreshSalariosSummaries();
-          if (isFinal) {
-            // mantém consistência caso precise
-          }
         }
       });
     });
@@ -1198,9 +1393,13 @@
             const base = JSON.parse(JSON.stringify(getMonthData()));
             base.label = label;
             base.notas = '';
+            base.raquel.entradasExtras = [];
+            base.pedro.entradasExtras = [];
+            base.raquel.alocacoes.forEach((a) => (a.pago = false));
+            base.pedro.alocacoes.forEach((a) => (a.pago = false));
             base.contas.forEach((c) => (c.pago = false));
             base.faturas = { inter: [], nubank: [] };
-            state.meses[key] = base;
+            state.meses[key] = normalizeMonthData(base);
           }
           state.currentMonth = key;
           saveState();
@@ -1213,7 +1412,7 @@
     // Potes
     document.getElementById('btn-novo-pote').onclick = () => openPoteEditModal(null);
 
-    // Salários e VA (com máscara R$ e recálculo em tempo real)
+    // Salários, Entradas e VA (com máscara R$ e recálculo em tempo real por mês)
     bindCurrencyInput(document.getElementById('va-santa-casa'), (val) => {
       getMonthData().va.santaCasa = val;
       saveState();
@@ -1224,15 +1423,48 @@
       saveState();
       refreshSalariosSummaries();
     });
+    bindCurrencyInput(document.getElementById('va-debito-alimentacao'), (val) => {
+      const m = getMonthData();
+      m.va.debitoAlimentacao = val;
+      const alimMatches = m.pedro.alocacoes.filter((a) => /alimenta/i.test(a.nome));
+      if (alimMatches.length === 1) {
+        const alimItem = alimMatches[0];
+        alimItem.valor = val;
+        const allocInp = document.querySelector(`[data-alloc-val="pedro:${alimItem.id}"]`);
+        if (allocInp && document.activeElement !== allocInp) {
+          allocInp.value = fmtBRL(val);
+        }
+      }
+      saveState();
+      refreshSalariosSummaries();
+    });
     bindCurrencyInput(document.getElementById('salario-raquel'), (val) => {
       getMonthData().raquel.salario = val;
       saveState();
       refreshSalariosSummaries();
     });
-    bindCurrencyInput(document.getElementById('salario-pedro'), (val) => {
-      getMonthData().pedro.salario = val;
+    bindCurrencyInput(document.getElementById('salario-pedro-santa-casa'), (val) => {
+      getMonthData().pedro.santaCasa = val;
       saveState();
       refreshSalariosSummaries();
+    });
+    bindCurrencyInput(document.getElementById('salario-pedro-unimed'), (val) => {
+      getMonthData().pedro.unimed = val;
+      saveState();
+      refreshSalariosSummaries();
+    });
+
+    document.querySelectorAll('[data-add-entrada]').forEach((btn) => {
+      btn.onclick = () => {
+        const pk = btn.dataset.addEntrada;
+        const m = getMonthData();
+        const newId = uid();
+        m[pk].entradasExtras.push({ id: newId, nome: '', valor: 0 });
+        saveState();
+        renderSalariosTab();
+        const nameInp = document.querySelector(`[data-extra-name="${pk}:${newId}"]`);
+        if (nameInp) nameInp.focus();
+      };
     });
 
     document.querySelectorAll('[data-add-alloc]').forEach((btn) => {
@@ -1295,12 +1527,26 @@
       const template = {
         mes: '2027-02',
         label: 'Fevereiro 2027',
+        va: {
+          santaCasa: 200.00,
+          unimed: 300.00,
+          debitoAlimentacao: 1000.00
+        },
+        raquel: {
+          salario: 2100.00,
+          entradasExtras: []
+        },
+        pedro: {
+          santaCasa: 0.00,
+          unimed: 0.00,
+          entradasExtras: []
+        },
         faturas: {
           inter: [
             { descricao: 'Mercado Semanal', categoria: 'Alimentação e Casa', valor: 450.00, alerta: false }
           ],
           nubank: [
-            { descricao: 'Pós-graduação', categoria: 'Estudos', valor: 70.00, alerta: false }
+            { descricao: 'Pós-graduação', categoria: 'Estudos / Pós-graduação', valor: 70.00, alerta: false }
           ]
         }
       };
@@ -1339,17 +1585,33 @@
           const base = JSON.parse(JSON.stringify(getMonthData()));
           base.label = data.label || mesKey;
           base.notas = '';
+          base.raquel.entradasExtras = [];
+          base.pedro.entradasExtras = [];
+          base.raquel.alocacoes.forEach((a) => (a.pago = false));
+          base.pedro.alocacoes.forEach((a) => (a.pago = false));
           base.contas.forEach((c) => (c.pago = false));
           base.faturas = { inter: [], nubank: [] };
-          state.meses[mesKey] = base;
+          state.meses[mesKey] = normalizeMonthData(base);
         }
         const target = state.meses[mesKey];
         if (data.label) target.label = data.label;
         if (typeof data.notas === 'string') target.notas = data.notas;
-        if (data.va) target.va = data.va;
-        if (data.raquel) target.raquel = data.raquel;
-        if (data.pedro) target.pedro = data.pedro;
-        if (data.contas) target.contas = data.contas;
+        if (data.va) target.va = { ...target.va, ...JSON.parse(JSON.stringify(data.va)) };
+        if (data.raquel) target.raquel = { ...target.raquel, ...JSON.parse(JSON.stringify(data.raquel)) };
+        if (data.pedro) {
+          const incomingPedro = JSON.parse(JSON.stringify(data.pedro));
+          const hasSplit = incomingPedro.santaCasa !== undefined || incomingPedro.unimed !== undefined;
+          if (!hasSplit && incomingPedro.salario !== undefined) {
+            target.pedro = {
+              alocacoes: target.pedro.alocacoes || [],
+              entradasExtras: [],
+              ...incomingPedro
+            };
+          } else {
+            target.pedro = { ...target.pedro, ...incomingPedro };
+          }
+        }
+        if (data.contas) target.contas = JSON.parse(JSON.stringify(data.contas));
         if (data.faturas) {
           if (data.faturas.inter) {
             target.faturas.inter = data.faturas.inter.map((i) => ({ id: i.id || uid(), ...i }));
@@ -1358,6 +1620,7 @@
             target.faturas.nubank = data.faturas.nubank.map((i) => ({ id: i.id || uid(), ...i }));
           }
         }
+        normalizeMonthData(target);
         state.currentMonth = mesKey;
         saveState();
         renderAll();

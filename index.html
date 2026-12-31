@@ -228,7 +228,7 @@
           <div class="section-toolbar">
             <div>
               <h2>Salários e Divisão Mensal</h2>
-              <p class="card-desc">Edite salários, alocações fixas e Vale-Alimentação para o mês selecionado.</p>
+              <p class="card-desc">Entradas, salários, Vale-Alimentação e alocações de <strong id="salarios-month-label">Mês</strong> (salvo apenas no mês selecionado).</p>
             </div>
             <div class="total-pill">Entradas + VA: <strong class="num" id="salarios-tab-total">R$ 0,00</strong></div>
           </div>
@@ -237,7 +237,7 @@
             <div class="card-header">
               <div>
                 <h3>🍽️ Vale-Alimentação &amp; Verba Mensal de Alimentação/Casa</h3>
-                <p class="card-desc">Somado à reserva/débito de R$ 1.000,00, compõe a verba mensal de Alimentação e Casa.</p>
+                <p class="card-desc">Todos os valores são editáveis por mês e somam automaticamente para compor a verba mensal de Alimentação e Casa.</p>
               </div>
               <span class="badge badge-emerald num" id="va-total-badge">Verba Total: R$ 0,00</span>
             </div>
@@ -245,15 +245,19 @@
             <div class="va-grid">
               <div class="field-group">
                 <label for="va-santa-casa">VA Santa Casa (R$)</label>
-                <input type="text" inputmode="decimal" data-currency id="va-santa-casa" class="num" />
+                <input type="text" inputmode="decimal" data-currency id="va-santa-casa" class="num" placeholder="R$ 0,00" />
               </div>
               <div class="field-group">
                 <label for="va-unimed">VA Unimed Vitória (R$)</label>
-                <input type="text" inputmode="decimal" data-currency id="va-unimed" class="num" />
+                <input type="text" inputmode="decimal" data-currency id="va-unimed" class="num" placeholder="R$ 0,00" />
+              </div>
+              <div class="field-group">
+                <label for="va-debito-alimentacao">Débito Alimentação (Pedro) (R$)</label>
+                <input type="text" inputmode="decimal" data-currency id="va-debito-alimentacao" class="num" placeholder="R$ 0,00" />
               </div>
               <div class="va-summary-box">
                 <div>Total VA: <strong class="num" id="va-subtotal">R$ 0,00</strong></div>
-                <div>Débito Alimentação (Pedro): <strong class="num" id="va-debito-ref">R$ 1.000,00</strong></div>
+                <div>Débito Alimentação (Pedro): <strong class="num" id="va-debito-ref">R$ 0,00</strong></div>
                 <div class="va-highlight">Verba Alimentação/Casa: <strong class="num" id="va-verba-final">R$ 0,00</strong></div>
               </div>
             </div>
@@ -264,13 +268,31 @@
               <div class="card-header">
                 <div>
                   <h3>Raquel</h3>
-                  <p class="card-desc">Entradas e alocações fixas</p>
+                  <p class="card-desc">Entradas e alocações fixas do mês</p>
                 </div>
-                <div class="inline-salary-edit">
-                  <label for="salario-raquel">Salário (R$)</label>
-                  <input type="text" inputmode="decimal" data-currency id="salario-raquel" class="input-sm num" />
+                <span class="badge badge-blue num" id="total-entradas-raquel">Entradas: R$ 0,00</span>
+              </div>
+
+              <div class="entries-box">
+                <div class="entries-box-head">
+                  <span class="entries-box-title">Entradas / Salário</span>
+                  <button type="button" class="btn btn-soft btn-xs" data-add-entrada="raquel">+ Adicionar entrada</button>
+                </div>
+
+                <div class="entry-fixed-row">
+                  <label for="salario-raquel">Salário / Bolsa</label>
+                  <input type="text" inputmode="decimal" data-currency id="salario-raquel" class="num" placeholder="R$ 0,00" />
+                </div>
+
+                <div id="entradas-extras-raquel" class="entries-extra-list"></div>
+
+                <div class="entries-subtotal">
+                  <span>Total de Entradas (Raquel)</span>
+                  <strong class="num" id="subtotal-entradas-raquel">R$ 0,00</strong>
                 </div>
               </div>
+
+              <div class="alloc-section-title">Alocações fixas</div>
               <div id="alocacoes-raquel" class="alloc-list"></div>
               <div class="alloc-footer">
                 <button type="button" class="btn btn-soft btn-sm" data-add-alloc="raquel">+ Adicionar alocação</button>
@@ -282,13 +304,36 @@
               <div class="card-header">
                 <div>
                   <h3>Pedro</h3>
-                  <p class="card-desc">Entradas e alocações fixas</p>
+                  <p class="card-desc">Salários separados (facilita meses proporcionais) e alocações</p>
                 </div>
-                <div class="inline-salary-edit">
-                  <label for="salario-pedro">Salário (R$)</label>
-                  <input type="text" inputmode="decimal" data-currency id="salario-pedro" class="input-sm num" />
+                <span class="badge badge-blue num" id="total-entradas-pedro">Entradas: R$ 0,00</span>
+              </div>
+
+              <div class="entries-box">
+                <div class="entries-box-head">
+                  <span class="entries-box-title">Entradas / Salários</span>
+                  <button type="button" class="btn btn-soft btn-xs" data-add-entrada="pedro">+ Adicionar entrada</button>
+                </div>
+
+                <div class="entry-fixed-row">
+                  <label for="salario-pedro-santa-casa">Santa Casa (dia 5)</label>
+                  <input type="text" inputmode="decimal" data-currency id="salario-pedro-santa-casa" class="num" placeholder="R$ 0,00" />
+                </div>
+
+                <div class="entry-fixed-row">
+                  <label for="salario-pedro-unimed">Unimed Vitória</label>
+                  <input type="text" inputmode="decimal" data-currency id="salario-pedro-unimed" class="num" placeholder="R$ 0,00" />
+                </div>
+
+                <div id="entradas-extras-pedro" class="entries-extra-list"></div>
+
+                <div class="entries-subtotal">
+                  <span>Total de Entradas (Pedro)</span>
+                  <strong class="num" id="subtotal-entradas-pedro">R$ 0,00</strong>
                 </div>
               </div>
+
+              <div class="alloc-section-title">Alocações fixas</div>
               <div id="alocacoes-pedro" class="alloc-list"></div>
               <div class="alloc-footer">
                 <button type="button" class="btn btn-soft btn-sm" data-add-alloc="pedro">+ Adicionar alocação</button>
@@ -296,6 +341,27 @@
               </div>
             </article>
           </div>
+
+          <article class="card mt-20 couple-summary-card">
+            <div class="couple-summary-grid">
+              <div class="stat-box">
+                <span class="stat-label">Total Entradas Raquel</span>
+                <strong class="num" id="casal-entradas-raquel">R$ 0,00</strong>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">Total Entradas Pedro</span>
+                <strong class="num" id="casal-entradas-pedro">R$ 0,00</strong>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">Total Casal (Salários + VA)</span>
+                <strong class="text-blue num" id="casal-entradas-total">R$ 0,00</strong>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">Saldo Livre Casal (Entradas − Alocado)</span>
+                <strong class="text-emerald num" id="casal-saldo-livre">R$ 0,00</strong>
+              </div>
+            </div>
+          </article>
         </section>
 
         <!-- ABA 4: CONTAS E CARTÕES (CHECKLIST DIA 10) -->

@@ -729,10 +729,11 @@ input:focus, select:focus, textarea:focus {
 /* SALÁRIOS & VA */
 .va-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr 1.3fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 1.25fr;
   gap: 14px;
   align-items: end;
 }
+.va-grid .field-group { margin-bottom: 0; }
 .va-summary-box {
   background: var(--surface-subtle);
   border: 1px solid var(--border);
@@ -746,6 +747,92 @@ input:focus, select:focus, textarea:focus {
 .va-highlight { color: var(--emerald); font-size: 0.9rem; margin-top: 2px; }
 
 .split-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+
+.entries-box {
+  background: var(--blue-soft);
+  border: 1px solid #BFDBFE;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.entries-box-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.entries-box-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--blue);
+}
+.entry-fixed-row {
+  display: grid;
+  grid-template-columns: 1fr 140px;
+  gap: 10px;
+  align-items: center;
+}
+.entry-fixed-row label {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.entry-fixed-row input {
+  text-align: right;
+  font-weight: 700;
+}
+.entries-extra-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.entry-extra-row {
+  display: grid;
+  grid-template-columns: 1fr 130px auto;
+  gap: 8px;
+  align-items: center;
+}
+.entry-extra-row input[data-extra-val] {
+  text-align: right;
+  font-weight: 700;
+}
+.entries-subtotal {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 8px;
+  margin-top: 2px;
+  border-top: 1px dashed #93C5FD;
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+}
+.entries-subtotal strong {
+  color: var(--blue);
+  font-size: 0.96rem;
+}
+
+.alloc-section-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.couple-summary-card { padding: 14px 18px; }
+.couple-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.text-blue { color: var(--blue) !important; }
 
 .inline-salary-edit {
   display: flex;
@@ -1156,7 +1243,9 @@ input:focus, select:focus, textarea:focus {
 /* RESPONSIVO */
 @media (max-width: 1100px) {
   .kpi-strip { grid-template-columns: repeat(2, 1fr); }
-  .infographic-grid, .featured-donut-layout, .split-2, .va-grid, .pan-complement-grid { grid-template-columns: 1fr; }
+  .infographic-grid, .featured-donut-layout, .split-2, .pan-complement-grid { grid-template-columns: 1fr; }
+  .va-grid { grid-template-columns: repeat(2, 1fr); }
+  .couple-summary-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
 @media (max-width: 960px) {
@@ -1170,6 +1259,8 @@ input:focus, select:focus, textarea:focus {
 }
 
 @media (max-width: 560px) {
-  .kpi-strip { grid-template-columns: 1fr; }
+  .kpi-strip, .va-grid, .couple-summary-grid { grid-template-columns: 1fr; }
   .alloc-row { grid-template-columns: 1fr 95px auto; }
+  .entry-fixed-row { grid-template-columns: 1fr 120px; }
+  .entry-extra-row { grid-template-columns: 1fr 105px auto; }
 }
