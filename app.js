@@ -15,6 +15,22 @@
     '#475569'  // Ardósia
   ];
 
+  const INVOICE_CATEGORIES = [
+    'Alimentação e Casa',
+    'Construção / Reforma',
+    'Saúde',
+    'Lazer',
+    'Assinaturas',
+    'Outros (Assinaturas + Saída)',
+    'Pessoal / Roupa',
+    'Transporte (Uber/99)',
+    'Estudos / Pós-graduação',
+    'Amazon Presente / Diversos',
+    'Compra Contestada (Alerta)'
+  ];
+
+  const isLivreAlloc = (a) => a && (a.id === 'r-livre' || a.id === 'pe-livre' || a.id === 'pe7' || /\blivre\b/i.test(String(a.nome || '')));
+
   const TAB_SUBTITLES = {
     panoramica: 'Visão Panorâmica · Planejamento mensal e reserva',
     potes: 'Potes (Nubank / CDI) · Liquidez diária e reservas',
@@ -140,7 +156,8 @@
               { id: 'r3', nome: 'Inter', valor: 1000.00, pago: false },
               { id: 'r4', nome: 'OAB', valor: 116.00, pago: false },
               { id: 'r5', nome: 'INSS Raquel', valor: 178.00, pago: false },
-              { id: 'r6', nome: 'Pote Contas', valor: 300.00, pago: false }
+              { id: 'r6', nome: 'Pote Contas', valor: 300.00, pago: false },
+              { id: 'r-livre', nome: 'Livre Raquel', valor: 0.00, pago: false }
             ]
           },
           pedro: {
@@ -153,7 +170,8 @@
               { id: 'pe3', nome: 'Casa/Financiamento', valor: 1460.00, pago: false },
               { id: 'pe4', nome: 'Alimentação', valor: 1000.00, pago: false },
               { id: 'pe5', nome: 'Reposição', valor: 386.00, pago: true },
-              { id: 'pe6', nome: 'Contas', valor: 900.00, pago: false }
+              { id: 'pe6', nome: 'Contas', valor: 900.00, pago: false },
+              { id: 'pe-livre', nome: 'Livre Pedro', valor: 0.00, pago: false }
             ]
           },
           contas: [
@@ -208,7 +226,7 @@
     'Contestação / Alerta': 'Compra Contestada (Alerta)'
   };
 
-  function normalizeMonthData(m) {
+  function normalizeMonthData(m, ensureLivre = false) {
     if (!m || typeof m !== 'object') return m;
 
     if (typeof m.notas !== 'string') m.notas = '';
@@ -262,12 +280,18 @@
     delete m.pedro.salario;
 
     if (!Array.isArray(m.pedro.alocacoes)) m.pedro.alocacoes = [];
-    // Remove alocação fixa antiga "Pedro Livre" (pe7) para não distorcer Saldo Livre = Entradas - Alocado
-    m.pedro.alocacoes = m.pedro.alocacoes.filter(
-      (a) => !(a.id === 'pe7' && /^pedro livre$/i.test(String(a.nome || '').trim()))
-    );
 
-    // Débito Alimentação (Pedro) editável por mês, sem fallback fixo
+    // Garante os campos editáveis "Livre Raquel" e "Livre Pedro" nas alocações fixas (migração/criação)
+    if (ensureLivre) {
+      if (!m.raquel.alocacoes.some(isLivreAlloc)) {
+        m.raquel.alocacoes.push({ id: 'r-livre', nome: 'Livre Raquel', valor: 0.00, pago: false });
+      }
+      if (!m.pedro.alocacoes.some(isLivreAlloc)) {
+        m.pedro.alocacoes.push({ id: 'pe-livre', nome: 'Livre Pedro', valor: 0.00, pago: false });
+      }
+    }
+
+    // Pote Alimentação editável por mês, sem fallback fixo
     if (m.va.debitoAlimentacao === undefined || m.va.debitoAlimentacao === null) {
       const alimItem = m.pedro.alocacoes.find((a) => /alimenta/i.test(a.nome));
       m.va.debitoAlimentacao = alimItem ? (Number(alimItem.valor) || 0) : 0;
@@ -286,7 +310,7 @@
   function migrateCategories(data) {
     if (!data || !data.meses) return data;
     Object.values(data.meses).forEach((m) => {
-      normalizeMonthData(m);
+      normalizeMonthData(m, true);
       if (!m.faturas) return;
       ['inter', 'nubank'].forEach((card) => {
         (m.faturas[card] || []).forEach((item) => {
@@ -329,7 +353,7 @@
   // CÁLCULOS FINANCEIROS
   // =========================
   function calcMonthMetrics(m) {
-    normalizeMonthData(m);
+    normalizeMonthData(m, false);
     const totalPotes = state.potes.reduce((s, p) => s + (Number(p.valor) || 0), 0);
     const totalVA = (Number(m.va.santaCasa) || 0) + (Number(m.va.unimed) || 0);
 
@@ -347,10 +371,12 @@
     const totalContas = m.contas.reduce((s, c) => s + (Number(c.valor) || 0), 0);
 
     const raquelAloc = m.raquel.alocacoes.reduce((s, a) => s + (Number(a.valor) || 0), 0);
-    const raquelLivre = raquelEntradas - raquelAloc;
+    const raquelLivre = m.raquel.alocacoes.filter(isLivreAlloc).reduce((s, a) => s + (Number(a.valor) || 0), 0);
+    const raquelRestante = raquelEntradas - raquelAloc;
 
     const pedroAloc = m.pedro.alocacoes.reduce((s, a) => s + (Number(a.valor) || 0), 0);
-    const pedroLivre = pedroEntradas - pedroAloc;
+    const pedroLivre = m.pedro.alocacoes.filter(isLivreAlloc).reduce((s, a) => s + (Number(a.valor) || 0), 0);
+    const pedroRestante = pedroEntradas - pedroAloc;
 
     const debitoAlimValor = Number(m.va.debitoAlimentacao) || 0;
     const verbaAlimentacao = totalVA + debitoAlimValor;
@@ -365,8 +391,11 @@
       totalContas,
       raquelAloc,
       raquelLivre,
+      raquelRestante,
       pedroAloc,
       pedroLivre,
+      pedroRestante,
+      restanteCasal: raquelRestante + pedroRestante,
       saldoLivreTotal: raquelLivre + pedroLivre,
       debitoAlimValor,
       verbaAlimentacao
@@ -448,7 +477,7 @@
     container.innerHTML = `
       <div class="complement-box">
         <div class="complement-title">
-          <span>✅ Progresso do Checklist (Dia 10)</span>
+          <span>✅ Progresso do Checklist</span>
           <span class="badge badge-emerald num">${paidCount}/${totalCount} (${pct}%)</span>
         </div>
         <div class="progress-track">
@@ -503,52 +532,26 @@
         </div>`;
     };
 
-    const goalBar = (nome, valor) => {
-      const teto = 300;
-      const pct = Math.min(100, Math.max(0, (valor / teto) * 100)).toFixed(1);
-      const isNegative = valor < 0;
-      const inGoal = valor >= 150 && valor <= 300;
-      const over = valor > 300;
-      const statusText = isNegative
-        ? 'Saldo negativo (revisar)'
-        : over
-          ? 'Acima do teto (R$ 300)'
-          : inGoal
-            ? 'Dentro da meta (R$ 150–300)'
-            : 'Abaixo de R$ 150';
-      const statusColor = isNegative || over ? 'var(--danger)' : 'var(--emerald)';
-      const fillColor = isNegative || over ? 'var(--danger)' : 'var(--emerald)';
-      return `
-        <div class="goal-person-row">
-          <div class="info-bar-head">
-            <span>${nome}: <strong class="num" style="color:${isNegative ? 'var(--danger)' : 'var(--text)'};">${fmtBRL(valor)}</strong></span>
-            <span style="color:${statusColor}; font-size:0.76rem; font-weight:700;">${statusText}</span>
-          </div>
-          <div class="goal-track-wrap" title="Meta: R$ 150 a R$ 300">
-            <div class="goal-zone"></div>
-            <div class="goal-fill" style="width:${pct}%; background:${fillColor};"></div>
-          </div>
-          <div class="goal-scale num">
-            <span>R$ 0</span>
-            <span>Meta: R$ 150</span>
-            <span>Teto: R$ 300</span>
-          </div>
-        </div>`;
-    };
+    const freeCard = (label, valor) => `
+      <div class="free-balance-card">
+        <span class="free-balance-label">${label}</span>
+        <strong class="free-balance-value num ${valor < 0 ? 'is-negative' : ''}">${fmtBRL(valor)}</strong>
+      </div>`;
 
     container.innerHTML = `
       <div class="info-bars-col">
         ${barRow('Entradas do Mês (Salários + VA)', metrics.totalEntradas, 'var(--blue)')}
-        ${barRow('Contas Fixas + Cartões (Dia 10)', metrics.totalContas, '#64748B')}
-        ${barRow('Alimentação / Casa (VA + Débito)', metrics.verbaAlimentacao, 'var(--emerald)')}
+        ${barRow('Contas Fixas + Cartões', metrics.totalContas, '#64748B')}
+        ${barRow('Alimentação / Casa (VA + Pote Alimentação)', metrics.verbaAlimentacao, 'var(--emerald)')}
       </div>
       <div class="goal-box">
         <div class="goal-box-title">
-          <span>🎯 Saldo Livre Individual — Meta Pós-Reforma</span>
-          <span class="badge badge-emerald">Teto R$ 300/pessoa</span>
+          <span>Saldo Livre</span>
         </div>
-        ${goalBar('Raquel Livre', metrics.raquelLivre)}
-        ${goalBar('Pedro Livre', metrics.pedroLivre)}
+        <div class="free-balance-grid">
+          ${freeCard('Livre Raquel', metrics.raquelLivre)}
+          ${freeCard('Livre Pedro', metrics.pedroLivre)}
+        </div>
       </div>
     `;
   }
@@ -684,29 +687,109 @@
   // =========================
   // ABA 2: POTES (NUBANK / CDI)
   // =========================
+  function buildPoteJarSvg(pote, fillRatio) {
+    const safeId = String(pote.id || uid()).replace(/[^a-zA-Z0-9_-]/g, '');
+    const cor = escapeHtml(pote.cor || POTE_COLORS[0]);
+    const clamped = Math.max(0, Math.min(1, fillRatio));
+    const innerTop = 32;
+    const innerHeight = 76; // 32 -> 108
+    const visualFrac = clamped <= 0 ? 0 : Math.max(0.08, clamped * 0.92);
+    const liquidH = visualFrac * innerHeight;
+    const liquidY = innerTop + (innerHeight - liquidH);
+
+    return `
+      <svg class="pote-jar-svg" viewBox="0 0 96 116" role="img" aria-hidden="true">
+        <defs>
+          <clipPath id="jar-clip-${safeId}">
+            <path d="M29 28 L67 28 C67 34 80 39 80 51 L80 96 C80 104 73 110 64 110 L32 110 C23 110 16 104 16 96 L16 51 C16 39 29 34 29 28 Z" />
+          </clipPath>
+        </defs>
+
+        <!-- Tampa do pote -->
+        <rect x="24" y="6" width="48" height="11" rx="4" fill="#CBD5E1" stroke="#94A3B8" stroke-width="1.5" />
+        <line x1="30" y1="10" x2="66" y2="10" stroke="#F8FAFC" stroke-width="1.6" stroke-linecap="round" opacity="0.9" />
+        <rect x="27" y="17" width="42" height="10" rx="2.5" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.5" />
+
+        <!-- Corpo de vidro (fundo) -->
+        <path
+          d="M29 28 L67 28 C67 34 80 39 80 51 L80 96 C80 104 73 110 64 110 L32 110 C23 110 16 104 16 96 L16 51 C16 39 29 34 29 28 Z"
+          fill="#FFFFFF"
+          stroke="#CBD5E1"
+          stroke-width="2"
+        />
+
+        <!-- Líquido colorido proporcional -->
+        <g clip-path="url(#jar-clip-${safeId})">
+          <rect
+            class="pote-jar-liquid"
+            x="14"
+            y="${liquidY.toFixed(1)}"
+            width="68"
+            height="${(liquidH > 0 ? liquidH + 4 : 0).toFixed(1)}"
+            fill="${cor}"
+            opacity="0.88"
+          />
+          ${visualFrac > 0 ? `
+            <rect
+              x="14"
+              y="${liquidY.toFixed(1)}"
+              width="68"
+              height="4"
+              fill="#FFFFFF"
+              opacity="0.28"
+            />
+          ` : ''}
+          <!-- Reflexo sutil do vidro -->
+          <path d="M24 44 L24 95" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.38" />
+          <path d="M31 40 L31 54" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.26" />
+        </g>
+
+        <!-- Contorno final do vidro -->
+        <path
+          d="M29 28 L67 28 C67 34 80 39 80 51 L80 96 C80 104 73 110 64 110 L32 110 C23 110 16 104 16 96 L16 51 C16 39 29 34 29 28 Z"
+          fill="none"
+          stroke="#94A3B8"
+          stroke-width="1.8"
+          opacity="0.65"
+        />
+      </svg>`;
+  }
+
   function renderPotesTab() {
     const grid = document.getElementById('potes-grid');
     const total = state.potes.reduce((s, p) => s + (Number(p.valor) || 0), 0);
+    const maxVal = state.potes.reduce((m, p) => Math.max(m, Number(p.valor) || 0), 0);
     document.getElementById('potes-tab-total').textContent = fmtBRL(total);
 
     grid.innerHTML = state.potes
-      .map((p) => `
-        <article class="pote-card">
-          <div class="pote-head">
-            <div class="pote-title-wrap">
-              <span class="pote-color-bar" style="background:${p.cor}"></span>
-              <span>${escapeHtml(p.nome)}</span>
+      .map((p) => {
+        const val = Number(p.valor) || 0;
+        const pctTotal = total > 0 ? ((val / total) * 100).toFixed(1) : '0.0';
+        const fillRatio = maxVal > 0 ? val / maxVal : 0;
+        return `
+          <article class="pote-card">
+            <div class="pote-head">
+              <div class="pote-title-wrap">
+                <span class="pote-color-bar" style="background:${escapeHtml(p.cor)}"></span>
+                <span>${escapeHtml(p.nome)}</span>
+              </div>
+              <button type="button" class="btn-icon" data-edit-pote="${p.id}" title="Editar nome/valor/cor">✎</button>
             </div>
-            <button type="button" class="btn-icon" data-edit-pote="${p.id}" title="Editar nome/valor">✎</button>
-          </div>
-          <div class="pote-balance num">${fmtBRL(p.valor)}</div>
-          <div class="pote-actions">
-            <button type="button" class="btn btn-primary btn-sm" data-aporte="${p.id}">+ Aporte</button>
-            <button type="button" class="btn btn-soft btn-sm" data-retirada="${p.id}">− Retirada</button>
-            <button type="button" class="btn btn-danger-outline btn-sm" data-del-pote="${p.id}" title="Excluir pote">🗑</button>
-          </div>
-        </article>
-      `)
+            <div class="pote-jar-stage">
+              ${buildPoteJarSvg(p, fillRatio)}
+              <div class="pote-balance-block">
+                <div class="pote-balance num">${fmtBRL(val)}</div>
+                <div class="pote-pct-label num">${pctTotal}% do total</div>
+              </div>
+            </div>
+            <div class="pote-actions">
+              <button type="button" class="btn btn-primary btn-sm" data-aporte="${p.id}">+ Aporte</button>
+              <button type="button" class="btn btn-soft btn-sm" data-retirada="${p.id}">− Retirada</button>
+              <button type="button" class="btn btn-danger-outline btn-sm" data-del-pote="${p.id}" title="Excluir pote">🗑</button>
+            </div>
+          </article>
+        `;
+      })
       .join('');
 
     grid.querySelectorAll('[data-aporte]').forEach((btn) => {
@@ -845,9 +928,9 @@
   // =========================
   // ABA 3: SALÁRIOS E DIVISÃO
   // =========================
-  function formatResumoPessoa(aloc, livre) {
-    const cls = livre < 0 ? 'text-danger' : 'text-emerald';
-    return `Alocado: <strong>${fmtBRL(aloc)}</strong> · Saldo Livre: <strong class="${cls}">${fmtBRL(livre)}</strong>`;
+  function formatResumoPessoa(aloc, livre, restante) {
+    const cls = restante < 0 ? 'text-danger' : 'text-emerald';
+    return `Alocado: <strong>${fmtBRL(aloc)}</strong> · Livre: <strong style="color:var(--indigo);">${fmtBRL(livre)}</strong> · Restante: <strong class="${cls}">${fmtBRL(restante)}</strong>`;
   }
 
   function refreshSalariosSummaries() {
@@ -866,17 +949,17 @@
     document.getElementById('total-entradas-pedro').textContent = `Entradas: ${fmtBRL(metrics.pedroEntradas)}`;
     document.getElementById('subtotal-entradas-pedro').textContent = fmtBRL(metrics.pedroEntradas);
 
-    document.getElementById('resumo-raquel').innerHTML = formatResumoPessoa(metrics.raquelAloc, metrics.raquelLivre);
-    document.getElementById('resumo-pedro').innerHTML = formatResumoPessoa(metrics.pedroAloc, metrics.pedroLivre);
+    document.getElementById('resumo-raquel').innerHTML = formatResumoPessoa(metrics.raquelAloc, metrics.raquelLivre, metrics.raquelRestante);
+    document.getElementById('resumo-pedro').innerHTML = formatResumoPessoa(metrics.pedroAloc, metrics.pedroLivre, metrics.pedroRestante);
 
     document.getElementById('casal-entradas-raquel').textContent = fmtBRL(metrics.raquelEntradas);
     document.getElementById('casal-entradas-pedro').textContent = fmtBRL(metrics.pedroEntradas);
     document.getElementById('casal-entradas-total').textContent = fmtBRL(metrics.totalEntradas);
 
     const casalLivreEl = document.getElementById('casal-saldo-livre');
-    casalLivreEl.textContent = fmtBRL(metrics.saldoLivreTotal);
-    casalLivreEl.classList.toggle('text-danger', metrics.saldoLivreTotal < 0);
-    casalLivreEl.classList.toggle('text-emerald', metrics.saldoLivreTotal >= 0);
+    casalLivreEl.textContent = fmtBRL(metrics.restanteCasal);
+    casalLivreEl.classList.toggle('text-danger', metrics.restanteCasal < 0);
+    casalLivreEl.classList.toggle('text-emerald', metrics.restanteCasal >= 0);
 
     renderHeaderKPIs();
     renderPanoramica();
@@ -980,7 +1063,7 @@
 
     listEl.innerHTML = personObj.alocacoes
       .map((a) => `
-        <div class="alloc-row ${a.pago ? 'is-paid' : ''}">
+        <div class="alloc-row ${a.pago ? 'is-paid' : ''} ${isLivreAlloc(a) ? 'is-livre' : ''}">
           <input type="text" value="${escapeHtml(a.nome)}" data-alloc-name="${personKey}:${a.id}" />
           <input type="text" inputmode="decimal" data-currency value="${fmtBRL(a.valor)}" class="num" data-alloc-val="${personKey}:${a.id}" />
           <button type="button" class="btn-pay-toggle ${a.pago ? 'paid' : ''}" data-alloc-paid="${personKey}:${a.id}">
@@ -1048,7 +1131,7 @@
   }
 
   // =========================
-  // ABA 4: CONTAS E CARTÕES (DIA 10)
+  // ABA 4: CONTAS E CARTÕES
   // =========================
   function renderChecklistTab() {
     const m = getMonthData();
@@ -1118,7 +1201,7 @@
   function openBillModal(billId) {
     const bill = billId ? getMonthData().contas.find((c) => c.id === billId) : null;
     openModal(
-      bill ? 'Editar Conta' : 'Nova Conta (Dia 10)',
+      bill ? 'Editar Conta' : 'Nova Conta',
       `
         <div class="field-group">
           <label for="modal-bill-nome">Descrição</label>
@@ -1155,47 +1238,24 @@
   // =========================
   // ABA 5: FATURAS E CATEGORIAS
   // =========================
-  function renderFaturasTab() {
+  function buildCategoryOptionsHtml(selectedCat) {
+    const current = selectedCat || 'Outros (Assinaturas + Saída)';
+    const opts = INVOICE_CATEGORIES.includes(current)
+      ? INVOICE_CATEGORIES
+      : [...INVOICE_CATEGORIES, current];
+    return opts
+      .map((c) => `<option value="${escapeHtml(c)}" ${c === current ? 'selected' : ''}>${escapeHtml(c)}</option>`)
+      .join('');
+  }
+
+  function refreshFaturasTotalsAndCategories() {
     const m = getMonthData();
-    const renderCardList = (cardKey, listId, totalId) => {
-      const items = m.faturas[cardKey] || [];
-      const total = items.reduce((s, i) => s + (Number(i.valor) || 0), 0);
-      document.getElementById(totalId).textContent = fmtBRL(total);
+    const totalInter = (m.faturas.inter || []).reduce((s, i) => s + (Number(i.valor) || 0), 0);
+    const totalNubank = (m.faturas.nubank || []).reduce((s, i) => s + (Number(i.valor) || 0), 0);
 
-      document.getElementById(listId).innerHTML = items.length === 0
-        ? '<p class="card-desc">Nenhum lançamento neste cartão.</p>'
-        : items
-            .map((item) => `
-              <div class="invoice-item ${item.alerta ? 'is-alert' : ''}">
-                <div>
-                  <div class="invoice-item-title">
-                    ${item.alerta ? '⚠️ ' : ''}${escapeHtml(item.descricao)}
-                  </div>
-                  <div class="invoice-item-cat">${escapeHtml(item.categoria)}</div>
-                </div>
-                <div class="invoice-item-right num">
-                  <span>${fmtBRL(item.valor)}</span>
-                  <button type="button" class="btn-icon" data-del-inv="${cardKey}:${item.id}" title="Excluir">✕</button>
-                </div>
-              </div>
-            `)
-            .join('');
-      return total;
-    };
-
-    const totalInter = renderCardList('inter', 'lista-fatura-inter', 'total-fatura-inter');
-    const totalNubank = renderCardList('nubank', 'lista-fatura-nubank', 'total-fatura-nubank');
+    document.getElementById('total-fatura-inter').textContent = fmtBRL(totalInter);
+    document.getElementById('total-fatura-nubank').textContent = fmtBRL(totalNubank);
     document.getElementById('total-faturas-geral').textContent = `Total: ${fmtBRL(totalInter + totalNubank)}`;
-
-    document.querySelectorAll('[data-del-inv]').forEach((btn) => {
-      btn.onclick = () => {
-        const [cardKey, id] = btn.dataset.delInv.split(':');
-        m.faturas[cardKey] = m.faturas[cardKey].filter((x) => x.id !== id);
-        saveState();
-        renderFaturasTab();
-        showToast('Lançamento removido.');
-      };
-    });
 
     const catGroups = {};
     [...(m.faturas.inter || []), ...(m.faturas.nubank || [])].forEach((item) => {
@@ -1210,7 +1270,7 @@
       .sort((a, b) => b[1].total - a[1].total)
       .map(([cat, info]) => {
         const subItems = info.items
-          .map((i) => `${escapeHtml(i.descricao)} (${fmtBRL(i.valor)})`)
+          .map((i) => `${escapeHtml(i.descricao || '(Sem descrição)')} (${fmtBRL(i.valor)})`)
           .join(' · ');
         return `
           <div class="cat-pill-card">
@@ -1223,6 +1283,119 @@
         `;
       })
       .join('');
+
+    renderPanoramicaComplementar(m);
+  }
+
+  function renderFaturasTab() {
+    const m = getMonthData();
+    const renderCardList = (cardKey, listId) => {
+      const items = m.faturas[cardKey] || [];
+      document.getElementById(listId).innerHTML = items.length === 0
+        ? '<p class="card-desc">Nenhum lançamento neste cartão.</p>'
+        : items
+            .map((item) => `
+              <div class="invoice-item ${item.alerta ? 'is-alert' : ''}" data-inv-row="${cardKey}:${item.id}">
+                <div class="invoice-item-row-top">
+                  <input
+                    type="text"
+                    value="${escapeHtml(item.descricao)}"
+                    placeholder="Descrição do gasto"
+                    data-inv-desc="${cardKey}:${item.id}"
+                    aria-label="Descrição do lançamento"
+                  />
+                  <input
+                    type="text"
+                    inputmode="decimal"
+                    data-currency
+                    value="${fmtBRL(item.valor)}"
+                    placeholder="R$ 0,00"
+                    class="num"
+                    data-inv-val="${cardKey}:${item.id}"
+                    aria-label="Valor do lançamento"
+                  />
+                  <button
+                    type="button"
+                    class="btn-alert-toggle ${item.alerta ? 'active' : ''}"
+                    data-inv-alert="${cardKey}:${item.id}"
+                    title="Marcar ou desmarcar alerta"
+                    aria-label="Alternar alerta"
+                  >⚠️</button>
+                  <button type="button" class="btn-icon" data-del-inv="${cardKey}:${item.id}" title="Excluir">✕</button>
+                </div>
+                <div class="invoice-item-row-bottom">
+                  <select data-inv-cat="${cardKey}:${item.id}" aria-label="Categoria do lançamento">
+                    ${buildCategoryOptionsHtml(item.categoria)}
+                  </select>
+                </div>
+              </div>
+            `)
+            .join('');
+    };
+
+    renderCardList('inter', 'lista-fatura-inter');
+    renderCardList('nubank', 'lista-fatura-nubank');
+    refreshFaturasTotalsAndCategories();
+
+    document.querySelectorAll('[data-inv-desc]').forEach((inp) => {
+      const updateDesc = () => {
+        const [cardKey, id] = inp.dataset.invDesc.split(':');
+        const item = (m.faturas[cardKey] || []).find((x) => x.id === id);
+        if (item) {
+          item.descricao = inp.value;
+          saveState();
+          refreshFaturasTotalsAndCategories();
+        }
+      };
+      inp.oninput = updateDesc;
+      inp.onchange = updateDesc;
+    });
+
+    document.querySelectorAll('[data-inv-val]').forEach((inp) => {
+      bindCurrencyInput(inp, (val) => {
+        const [cardKey, id] = inp.dataset.invVal.split(':');
+        const item = (m.faturas[cardKey] || []).find((x) => x.id === id);
+        if (item) {
+          item.valor = val;
+          saveState();
+          refreshFaturasTotalsAndCategories();
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-inv-cat]').forEach((sel) => {
+      sel.onchange = () => {
+        const [cardKey, id] = sel.dataset.invCat.split(':');
+        const item = (m.faturas[cardKey] || []).find((x) => x.id === id);
+        if (item) {
+          item.categoria = sel.value;
+          saveState();
+          refreshFaturasTotalsAndCategories();
+        }
+      };
+    });
+
+    document.querySelectorAll('[data-inv-alert]').forEach((btn) => {
+      btn.onclick = () => {
+        const [cardKey, id] = btn.dataset.invAlert.split(':');
+        const item = (m.faturas[cardKey] || []).find((x) => x.id === id);
+        if (item) {
+          item.alerta = !item.alerta;
+          saveState();
+          renderFaturasTab();
+        }
+      };
+    });
+
+    document.querySelectorAll('[data-del-inv]').forEach((btn) => {
+      btn.onclick = () => {
+        const [cardKey, id] = btn.dataset.delInv.split(':');
+        m.faturas[cardKey] = m.faturas[cardKey].filter((x) => x.id !== id);
+        saveState();
+        renderFaturasTab();
+        showToast('Lançamento removido.');
+      };
+    });
   }
 
   function openNewInvoiceItemModal(defaultCard = 'inter') {
@@ -1243,17 +1416,7 @@
         <div class="field-group">
           <label for="modal-inv-cat">Categoria</label>
           <select id="modal-inv-cat">
-            <option value="Alimentação e Casa">Alimentação e Casa</option>
-            <option value="Construção / Reforma">Construção / Reforma</option>
-            <option value="Saúde">Saúde</option>
-            <option value="Lazer">Lazer</option>
-            <option value="Assinaturas">Assinaturas</option>
-            <option value="Outros (Assinaturas + Saída)">Outros (Assinaturas + Saída)</option>
-            <option value="Pessoal / Roupa">Pessoal / Roupa</option>
-            <option value="Transporte (Uber/99)">Transporte (Uber/99)</option>
-            <option value="Estudos / Pós-graduação">Estudos / Pós-graduação</option>
-            <option value="Amazon Presente / Diversos">Amazon Presente / Diversos</option>
-            <option value="Compra Contestada (Alerta)">Compra Contestada (Alerta)</option>
+            ${buildCategoryOptionsHtml('Alimentação e Casa')}
           </select>
         </div>
         <div class="field-group">
@@ -1399,7 +1562,7 @@
             base.pedro.alocacoes.forEach((a) => (a.pago = false));
             base.contas.forEach((c) => (c.pago = false));
             base.faturas = { inter: [], nubank: [] };
-            state.meses[key] = normalizeMonthData(base);
+            state.meses[key] = normalizeMonthData(base, true);
           }
           state.currentMonth = key;
           saveState();
@@ -1620,7 +1783,7 @@
             target.faturas.nubank = data.faturas.nubank.map((i) => ({ id: i.id || uid(), ...i }));
           }
         }
-        normalizeMonthData(target);
+        normalizeMonthData(target, true);
         state.currentMonth = mesKey;
         saveState();
         renderAll();
