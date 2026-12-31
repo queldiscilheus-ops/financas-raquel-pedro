@@ -54,8 +54,8 @@
           <span>Faturas e Categorias</span>
         </button>
         <button type="button" class="nav-item" data-tab="backup">
-          <span class="nav-icon">💾</span>
-          <span>Backup / JSON do Mês</span>
+          <span class="nav-icon">📥</span>
+          <span>Importar Mês (JSON)</span>
         </button>
       </nav>
 
@@ -361,7 +361,10 @@
                   <h3>Cartão Inter</h3>
                   <p class="card-desc">Lançamentos do mês selecionado</p>
                 </div>
-                <span class="badge badge-slate num" id="total-fatura-inter">R$ 0,00</span>
+                <div class="card-header-actions">
+                  <span class="badge badge-slate num" id="total-fatura-inter">R$ 0,00</span>
+                  <button type="button" id="btn-add-inter" class="btn btn-soft btn-xs" data-add-inv-card="inter">+ Adicionar gasto</button>
+                </div>
               </div>
               <div id="lista-fatura-inter" class="invoice-list"></div>
             </article>
@@ -372,7 +375,10 @@
                   <h3>Cartão Nubank</h3>
                   <p class="card-desc">Lançamentos do mês selecionado</p>
                 </div>
-                <span class="badge badge-blue num" id="total-fatura-nubank">R$ 0,00</span>
+                <div class="card-header-actions">
+                  <span class="badge badge-blue num" id="total-fatura-nubank">R$ 0,00</span>
+                  <button type="button" id="btn-add-nubank" class="btn btn-soft btn-xs" data-add-inv-card="nubank">+ Adicionar gasto</button>
+                </div>
               </div>
               <div id="lista-fatura-nubank" class="invoice-list"></div>
             </article>
@@ -390,68 +396,58 @@
           </article>
         </section>
 
-        <!-- ABA 6: BACKUP / JSON DO MÊS -->
+        <!-- ABA 6: IMPORTAR MÊS (JSON) -->
         <section id="tab-backup" class="tab-panel">
           <div class="section-toolbar">
             <div>
-              <h2>Backup &amp; JSON do Mês</h2>
-              <p class="card-desc">Exporte seus dados em JSON, restaure backups ou cole os lançamentos categorizados do mês.</p>
+              <h2>Importar Mês (JSON)</h2>
+              <p class="card-desc">Cole os lançamentos categorizados do mês ou gerencie os dados locais do navegador (<code>localStorage</code>).</p>
             </div>
           </div>
 
-          <div class="split-2">
-            <article class="card">
-              <h3>💾 Backup Completo (.json)</h3>
-              <p class="card-desc">
-                Todos os dados ficam salvos apenas no <code>localStorage</code> deste navegador.
-                Faça backups periódicos para guardar seu histórico.
-              </p>
-              <div class="backup-actions">
-                <button type="button" id="btn-export-json" class="btn btn-primary">
-                  ⬇️ Exportar Backup (.json)
-                </button>
-                <label class="btn btn-soft file-btn">
-                  ⬆️ Importar Backup (.json)
-                  <input type="file" id="input-import-json" accept=".json,application/json" hidden />
-                </label>
+          <article class="card mb-20">
+            <div class="card-header">
+              <div>
+                <h3>📋 Colar JSON do Mês</h3>
+                <p class="card-desc">Atualize faturas, contas, notas ou salários de qualquer mês em segundos.</p>
               </div>
+              <button type="button" id="btn-copy-template" class="btn btn-soft btn-sm">Copiar Modelo</button>
+            </div>
 
-              <hr class="divider" />
+            <textarea
+              id="paste-month-json"
+              class="json-textarea"
+              rows="11"
+              placeholder='Cole aqui o JSON do mês (ex: {"mes": "2027-01", "label": "Janeiro 2027", "faturas": { "inter": [...], "nubank": [...] }})'
+            ></textarea>
 
-              <h3>↺ Dados de Referência</h3>
-              <p class="card-desc">Caso queira reiniciar o painel com os valores iniciais de Janeiro 2027 (base dez/2026).</p>
-              <div class="backup-actions">
-                <button type="button" id="btn-reset-demo" class="btn btn-danger-outline">Restaurar Dados Iniciais</button>
-              </div>
-            </article>
+            <div class="backup-actions mt-12">
+              <button type="button" id="btn-format-json" class="btn btn-soft">
+                ✨ Formatar JSON
+              </button>
+              <button type="button" id="btn-apply-month-json" class="btn btn-primary">
+                ⚡ Aplicar JSON do Mês
+              </button>
+              <span id="json-import-status" class="status-msg"></span>
+            </div>
+          </article>
 
-            <article class="card">
-              <div class="card-header">
-                <div>
-                  <h3>📋 Colar JSON do Mês</h3>
-                  <p class="card-desc">Atualize faturas, contas ou salários de qualquer mês em segundos.</p>
-                </div>
-                <button type="button" id="btn-copy-template" class="btn btn-soft btn-sm">Copiar Modelo</button>
-              </div>
-
-              <textarea
-                id="paste-month-json"
-                class="json-textarea"
-                rows="11"
-                placeholder='Cole aqui o JSON do mês (ex: {"mes": "2027-01", "label": "Janeiro 2027", "faturas": { "inter": [...], "nubank": [...] }})'
-              ></textarea>
-
-              <div class="backup-actions mt-12">
-                <button type="button" id="btn-format-json" class="btn btn-soft">
-                  ✨ Formatar JSON
-                </button>
-                <button type="button" id="btn-apply-month-json" class="btn btn-primary">
-                  ⚡ Aplicar JSON do Mês
-                </button>
-                <span id="json-import-status" class="status-msg"></span>
-              </div>
-            </article>
-          </div>
+          <article class="card local-storage-bar">
+            <div class="local-storage-info">
+              <strong>Dados locais do navegador (<code>localStorage</code>)</strong>
+              <span class="card-desc">O backup completo dos arquivos é feito pelo Cérebro de Operação. Use os botões ao lado apenas para exportar/importar os dados locais deste navegador.</span>
+            </div>
+            <div class="backup-actions" style="margin-top:0;">
+              <button type="button" id="btn-export-json" class="btn btn-soft btn-sm">
+                ⬇️ Exportar (.json)
+              </button>
+              <label class="btn btn-soft btn-sm file-btn">
+                ⬆️ Importar (.json)
+                <input type="file" id="input-import-json" accept=".json,application/json" hidden />
+              </label>
+              <button type="button" id="btn-reset-demo" class="btn btn-danger-outline btn-sm">↺ Restaurar Iniciais</button>
+            </div>
+          </article>
         </section>
       </main>
     </div>

@@ -21,7 +21,7 @@
     salarios: 'Salários e Divisão · Entradas, VA e alocações fixas',
     contas: 'Contas e Cartões · Checklist de vencimentos (10/01/2027)',
     faturas: 'Faturas e Categorias · Lançamentos Inter, Nubank e casa',
-    backup: 'Backup / JSON do Mês · Exportação e importação rápida'
+    backup: 'Importar Mês (JSON) · Colar lançamentos e dados locais'
   };
 
   // =========================
@@ -165,20 +165,20 @@
           ],
           faturas: {
             inter: [
-              { id: 'fi1', descricao: 'Construção', categoria: 'Casa / Reforma', valor: 621.00, alerta: false },
+              { id: 'fi1', descricao: 'Construção', categoria: 'Construção / Reforma', valor: 621.00, alerta: false },
               { id: 'fi2', descricao: 'Alimentação', categoria: 'Alimentação e Casa', valor: 522.00, alerta: false },
               { id: 'fi3', descricao: 'Amazon', categoria: 'Alimentação e Casa', valor: 353.00, alerta: false },
               { id: 'fi4', descricao: 'Farmácia + Exames', categoria: 'Saúde', valor: 396.00, alerta: false },
               { id: 'fi5', descricao: 'Lazer', categoria: 'Lazer', valor: 378.00, alerta: false },
-              { id: 'fi6', descricao: 'Compra Contestada', categoria: 'Contestação / Alerta', valor: 166.00, alerta: true }
+              { id: 'fi6', descricao: 'Compra Contestada', categoria: 'Compra Contestada (Alerta)', valor: 166.00, alerta: true }
             ],
             nubank: [
-              { id: 'fn1', descricao: 'Pós-graduação', categoria: 'Estudos', valor: 70.00, alerta: false },
+              { id: 'fn1', descricao: 'Pós-graduação', categoria: 'Estudos / Pós-graduação', valor: 70.00, alerta: false },
               { id: 'fn2', descricao: 'Utensílios de Casa', categoria: 'Alimentação e Casa', valor: 281.15, alerta: false },
-              { id: 'fn3', descricao: 'Roupa Raquel', categoria: 'Pessoal', valor: 108.94, alerta: false },
-              { id: 'fn4', descricao: 'Amazon Presente/Diversos', categoria: 'Diversos', valor: 48.42, alerta: false },
-              { id: 'fn5', descricao: 'Uber/99', categoria: 'Transporte', valor: 78.00, alerta: false },
-              { id: 'fn6', descricao: 'Outros / Assinaturas + Saída', categoria: 'Lazer / Assinaturas', valor: 100.00, alerta: false },
+              { id: 'fn3', descricao: 'Roupa Raquel', categoria: 'Pessoal / Roupa', valor: 108.94, alerta: false },
+              { id: 'fn4', descricao: 'Amazon Presente/Diversos', categoria: 'Amazon Presente / Diversos', valor: 48.42, alerta: false },
+              { id: 'fn5', descricao: 'Uber/99', categoria: 'Transporte (Uber/99)', valor: 78.00, alerta: false },
+              { id: 'fn6', descricao: 'Outros / Assinaturas + Saída', categoria: 'Outros (Assinaturas + Saída)', valor: 100.00, alerta: false },
               { id: 'fn7', descricao: 'Cartão de Todos', categoria: 'Saúde', valor: 39.00, alerta: false },
               { id: 'fn8', descricao: 'Google Pro', categoria: 'Assinaturas', valor: 24.00, alerta: false }
             ]
@@ -191,12 +191,37 @@
   let state = loadState();
   let activePoteId = null;
 
+  const CATEGORY_MIGRATIONS = {
+    'Lazer / Assinaturas': 'Outros (Assinaturas + Saída)',
+    'Casa / Reforma': 'Construção / Reforma',
+    'Estudos': 'Estudos / Pós-graduação',
+    'Pessoal': 'Pessoal / Roupa',
+    'Diversos': 'Amazon Presente / Diversos',
+    'Transporte': 'Transporte (Uber/99)',
+    'Contestação / Alerta': 'Compra Contestada (Alerta)'
+  };
+
+  function migrateCategories(data) {
+    if (!data || !data.meses) return data;
+    Object.values(data.meses).forEach((m) => {
+      if (!m.faturas) return;
+      ['inter', 'nubank'].forEach((card) => {
+        (m.faturas[card] || []).forEach((item) => {
+          if (CATEGORY_MIGRATIONS[item.categoria]) {
+            item.categoria = CATEGORY_MIGRATIONS[item.categoria];
+          }
+        });
+      });
+    });
+    return data;
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.potes && parsed.meses) return parsed;
+        if (parsed && parsed.potes && parsed.meses) return migrateCategories(parsed);
       }
     } catch (e) {
       console.warn('Erro ao ler localStorage, usando dados iniciais.', e);
@@ -977,33 +1002,43 @@
       };
     });
 
-    const catTotals = {};
+    const catGroups = {};
     [...(m.faturas.inter || []), ...(m.faturas.nubank || [])].forEach((item) => {
-      const cat = item.categoria || 'Outros';
-      catTotals[cat] = (catTotals[cat] || 0) + (Number(item.valor) || 0);
+      const cat = item.categoria || 'Outros (Assinaturas + Saída)';
+      if (!catGroups[cat]) catGroups[cat] = { total: 0, items: [] };
+      catGroups[cat].total += Number(item.valor) || 0;
+      catGroups[cat].items.push(item);
     });
 
     const catGrid = document.getElementById('categorias-resumo');
-    catGrid.innerHTML = Object.entries(catTotals)
-      .sort((a, b) => b[1] - a[1])
-      .map(([cat, val]) => `
-        <div class="cat-pill-card">
-          <span>${escapeHtml(cat)}</span>
-          <strong class="num">${fmtBRL(val)}</strong>
-        </div>
-      `)
+    catGrid.innerHTML = Object.entries(catGroups)
+      .sort((a, b) => b[1].total - a[1].total)
+      .map(([cat, info]) => {
+        const subItems = info.items
+          .map((i) => `${escapeHtml(i.descricao)} (${fmtBRL(i.valor)})`)
+          .join(' · ');
+        return `
+          <div class="cat-pill-card">
+            <div class="cat-pill-top">
+              <span><strong>${escapeHtml(cat)}</strong></span>
+              <strong class="num">${fmtBRL(info.total)}</strong>
+            </div>
+            <div class="cat-pill-sub num">${subItems}</div>
+          </div>
+        `;
+      })
       .join('');
   }
 
-  function openNewInvoiceItemModal() {
+  function openNewInvoiceItemModal(defaultCard = 'inter') {
     openModal(
       'Novo Gasto na Fatura',
       `
         <div class="field-group">
           <label for="modal-inv-card">Cartão</label>
           <select id="modal-inv-card">
-            <option value="inter">Inter</option>
-            <option value="nubank">Nubank</option>
+            <option value="inter" ${defaultCard === 'inter' ? 'selected' : ''}>Inter</option>
+            <option value="nubank" ${defaultCard === 'nubank' ? 'selected' : ''}>Nubank</option>
           </select>
         </div>
         <div class="field-group">
@@ -1014,15 +1049,16 @@
           <label for="modal-inv-cat">Categoria</label>
           <select id="modal-inv-cat">
             <option value="Alimentação e Casa">Alimentação e Casa</option>
-            <option value="Casa / Reforma">Casa / Reforma</option>
+            <option value="Construção / Reforma">Construção / Reforma</option>
             <option value="Saúde">Saúde</option>
             <option value="Lazer">Lazer</option>
-            <option value="Estudos">Estudos</option>
-            <option value="Transporte">Transporte</option>
-            <option value="Pessoal">Pessoal</option>
             <option value="Assinaturas">Assinaturas</option>
-            <option value="Diversos">Diversos</option>
-            <option value="Contestação / Alerta">Contestação / Alerta</option>
+            <option value="Outros (Assinaturas + Saída)">Outros (Assinaturas + Saída)</option>
+            <option value="Pessoal / Roupa">Pessoal / Roupa</option>
+            <option value="Transporte (Uber/99)">Transporte (Uber/99)</option>
+            <option value="Estudos / Pós-graduação">Estudos / Pós-graduação</option>
+            <option value="Amazon Presente / Diversos">Amazon Presente / Diversos</option>
+            <option value="Compra Contestada (Alerta)">Compra Contestada (Alerta)</option>
           </select>
         </div>
         <div class="field-group">
@@ -1210,7 +1246,10 @@
 
     // Contas & Faturas
     document.getElementById('btn-nova-conta').onclick = () => openBillModal(null);
-    document.getElementById('btn-novo-lancamento').onclick = openNewInvoiceItemModal;
+    document.getElementById('btn-novo-lancamento').onclick = () => openNewInvoiceItemModal('inter');
+    document.querySelectorAll('[data-add-inv-card]').forEach((btn) => {
+      btn.onclick = () => openNewInvoiceItemModal(btn.dataset.addInvCard);
+    });
 
     // Modal close
     document.getElementById('modal-close').onclick = closeModal;
@@ -1239,7 +1278,7 @@
         try {
           const parsed = JSON.parse(reader.result);
           if (!parsed.potes || !parsed.meses) throw new Error('Formato inválido');
-          state = parsed;
+          state = migrateCategories(parsed);
           saveState();
           renderAll();
           showToast('Backup restaurado com sucesso!');
