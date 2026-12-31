@@ -32,6 +32,59 @@
     return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   };
 
+  const parseBRLInput = (raw) => {
+    if (typeof raw === 'number') return Number.isFinite(raw) ? Math.max(0, raw) : 0;
+    let s = String(raw || '').replace(/[^\d.,]/g, '').trim();
+    if (!s) return 0;
+    const hasComma = s.includes(',');
+    const hasDot = s.includes('.');
+    if (hasComma && hasDot) {
+      if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
+        s = s.replace(/\./g, '').replace(',', '.');
+      } else {
+        s = s.replace(/,/g, '');
+      }
+    } else if (hasComma) {
+      s = s.replace(',', '.');
+    } else if (hasDot) {
+      const parts = s.split('.');
+      if (parts.length > 2 || (parts.length === 2 && parts[1].length === 3 && parts[0].length <= 3)) {
+        s = s.replace(/\./g, '');
+      }
+    }
+    const num = parseFloat(s);
+    return Number.isFinite(num) ? Math.max(0, num) : 0;
+  };
+
+  function bindCurrencyInput(inputEl, onValueChange) {
+    if (!inputEl) return;
+    inputEl.onfocus = () => {
+      inputEl.select();
+    };
+    inputEl.oninput = () => {
+      const val = parseBRLInput(inputEl.value);
+      if (onValueChange) onValueChange(val, false);
+    };
+    inputEl.onpaste = () => {
+      setTimeout(() => {
+        const val = parseBRLInput(inputEl.value);
+        inputEl.value = fmtBRL(val);
+        if (onValueChange) onValueChange(val, true);
+      }, 0);
+    };
+    inputEl.onblur = () => {
+      const val = parseBRLInput(inputEl.value);
+      inputEl.value = fmtBRL(val);
+      if (onValueChange) onValueChange(val, true);
+    };
+  }
+
+  function bindModalCurrencyInputs() {
+    document.querySelectorAll('#modal-body [data-currency]').forEach((el) => {
+      bindCurrencyInput(el, null);
+    });
+  }
+
   const uid = () => Math.random().toString(36).slice(2, 10);
 
   const escapeHtml = (str) => String(str ?? '')
@@ -68,6 +121,7 @@
       meses: {
         '2027-01': {
           label: 'Janeiro 2027 (base dez/2026)',
+          notas: '',
           va: {
             santaCasa: 200.00,
             unimed: 300.00
@@ -254,7 +308,64 @@
     document.getElementById('chart-total-badge').textContent = fmtBRL(metrics.totalPotes);
 
     renderHouseInfographic(metrics);
+    renderPanoramicaComplementar(m);
+    renderMonthNotes(m);
     renderFeaturedPotes(metrics.totalPotes);
+  }
+
+  function renderPanoramicaComplementar(m) {
+    const container = document.getElementById('panoramica-resumo-complementar');
+    if (!container) return;
+
+    const totalCount = m.contas.length;
+    const paidCount = m.contas.filter((c) => c.pago).length;
+    const paidTotal = m.contas.filter((c) => c.pago).reduce((s, c) => s + (Number(c.valor) || 0), 0);
+    const allTotal = m.contas.reduce((s, c) => s + (Number(c.valor) || 0), 0);
+    const remainingTotal = allTotal - paidTotal;
+    const pct = totalCount > 0 ? Math.round((paidCount / totalCount) * 100) : 0;
+
+    const interTotal = (m.faturas.inter || []).reduce((s, i) => s + (Number(i.valor) || 0), 0);
+    const nubankTotal = (m.faturas.nubank || []).reduce((s, i) => s + (Number(i.valor) || 0), 0);
+    const faturasTotal = interTotal + nubankTotal;
+
+    container.innerHTML = `
+      <div class="complement-box">
+        <div class="complement-title">
+          <span>✅ Progresso do Checklist (Dia 10)</span>
+          <span class="badge badge-emerald num">${paidCount}/${totalCount} (${pct}%)</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" style="width: ${pct}%"></div>
+        </div>
+        <div class="complement-stats num">
+          <span>Pago: <strong class="text-emerald">${fmtBRL(paidTotal)}</strong></span>
+          <span>Falta: <strong class="text-danger">${fmtBRL(remainingTotal)}</strong></span>
+        </div>
+      </div>
+
+      <div class="complement-box">
+        <div class="complement-title">
+          <span>💳 Resumo das Faturas do Mês</span>
+          <span class="badge badge-blue num">${fmtBRL(faturasTotal)}</span>
+        </div>
+        <div class="complement-stats num">
+          <span>Cartão Inter: <strong>${fmtBRL(interTotal)}</strong></span>
+          <span>Cartão Nubank: <strong>${fmtBRL(nubankTotal)}</strong></span>
+        </div>
+        <div class="complement-stats num">
+          <span>Lançamentos: <strong>${(m.faturas.inter || []).length + (m.faturas.nubank || []).length} itens</strong></span>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderMonthNotes(m) {
+    const labelEl = document.getElementById('notas-month-label');
+    const textarea = document.getElementById('month-notes-input');
+    if (labelEl) labelEl.textContent = m.label;
+    if (textarea && document.activeElement !== textarea) {
+      textarea.value = m.notas || '';
+    }
   }
 
   function renderHouseInfographic(metrics) {
@@ -507,11 +618,11 @@
         <p class="card-desc" style="margin-bottom:12px;">Saldo atual: <strong class="num">${fmtBRL(pote.valor)}</strong></p>
         <div class="field-group">
           <label for="modal-move-val">Valor (R$)</label>
-          <input type="number" step="0.01" min="0.01" id="modal-move-val" required autofocus />
+          <input type="text" inputmode="decimal" data-currency id="modal-move-val" placeholder="R$ 0,00" required autofocus />
         </div>
       `,
       () => {
-        const val = parseFloat(document.getElementById('modal-move-val').value) || 0;
+        const val = parseBRLInput(document.getElementById('modal-move-val').value);
         if (val <= 0) return;
         pote.valor = isAporte
           ? Number(pote.valor) + val
@@ -525,6 +636,18 @@
 
   function openPoteEditModal(poteId) {
     const pote = poteId ? state.potes.find((p) => p.id === poteId) : null;
+    const currentCor = pote ? pote.cor : POTE_COLORS[state.potes.length % POTE_COLORS.length];
+    const swatchesHtml = POTE_COLORS.map((c) => `
+      <button
+        type="button"
+        class="color-swatch ${c.toLowerCase() === String(currentCor).toLowerCase() ? 'selected' : ''}"
+        style="background:${c};"
+        data-swatch-color="${c}"
+        title="Selecionar cor ${c}"
+        aria-label="Cor ${c}"
+      ></button>
+    `).join('');
+
     openModal(
       pote ? `Editar Pote — ${pote.nome}` : 'Novo Pote (Nubank / CDI)',
       `
@@ -534,22 +657,36 @@
         </div>
         <div class="field-group">
           <label for="modal-pote-valor">Valor Atual (R$)</label>
-          <input type="number" step="0.01" min="0" id="modal-pote-valor" value="${pote ? pote.valor : 0}" required />
+          <input type="text" inputmode="decimal" data-currency id="modal-pote-valor" value="${fmtBRL(pote ? pote.valor : 0)}" required />
         </div>
+        <div class="field-group">
+          <label for="modal-pote-cor">Cor do Pote</label>
+          <div class="color-picker-row">
+            ${swatchesHtml}
+            <input type="color" id="modal-pote-cor" class="color-input-native" value="${escapeHtml(currentCor)}" title="Escolher cor personalizada" />
+          </div>
+        </div>
+        ${pote && state.potes.length > 1 ? `
+          <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border); display:flex; justify-content:flex-start;">
+            <button type="button" id="modal-pote-delete" class="btn btn-danger-outline btn-sm">🗑 Excluir este pote</button>
+          </div>
+        ` : ''}
       `,
       () => {
         const nome = document.getElementById('modal-pote-nome').value.trim();
-        const valor = parseFloat(document.getElementById('modal-pote-valor').value) || 0;
+        const valor = parseBRLInput(document.getElementById('modal-pote-valor').value);
+        const cor = document.getElementById('modal-pote-cor').value || currentCor;
         if (!nome) return;
         if (pote) {
           pote.nome = nome;
           pote.valor = valor;
+          pote.cor = cor;
         } else {
           state.potes.push({
             id: uid(),
             nome,
             valor,
-            cor: POTE_COLORS[state.potes.length % POTE_COLORS.length]
+            cor
           });
         }
         saveState();
@@ -557,25 +694,69 @@
         showToast(pote ? 'Pote atualizado!' : 'Novo pote adicionado!');
       }
     );
+
+    const corInput = document.getElementById('modal-pote-cor');
+    const swatches = document.querySelectorAll('#modal-body [data-swatch-color]');
+    swatches.forEach((btn) => {
+      btn.onclick = () => {
+        corInput.value = btn.dataset.swatchColor;
+        swatches.forEach((s) => s.classList.toggle('selected', s === btn));
+      };
+    });
+    corInput.oninput = () => {
+      swatches.forEach((s) => s.classList.toggle('selected', s.dataset.swatchColor.toLowerCase() === corInput.value.toLowerCase()));
+    };
+
+    const delBtn = document.getElementById('modal-pote-delete');
+    if (delBtn && pote) {
+      delBtn.onclick = () => {
+        if (state.potes.length <= 1) return showToast('Mantenha ao menos um pote.');
+        state.potes = state.potes.filter((p) => p.id !== pote.id);
+        if (activePoteId === pote.id) activePoteId = null;
+        saveState();
+        closeModal();
+        renderAll();
+        showToast('Pote removido.');
+      };
+    }
   }
 
   // =========================
   // ABA 3: SALÁRIOS E DIVISÃO
   // =========================
-  function renderSalariosTab() {
+  function refreshSalariosSummaries() {
     const m = getMonthData();
     const metrics = calcMonthMetrics(m);
 
     document.getElementById('salarios-tab-total').textContent = fmtBRL(metrics.totalEntradas);
-    document.getElementById('va-santa-casa').value = m.va.santaCasa;
-    document.getElementById('va-unimed').value = m.va.unimed;
     document.getElementById('va-subtotal').textContent = fmtBRL(metrics.totalVA);
     document.getElementById('va-debito-ref').textContent = fmtBRL(metrics.debitoAlimValor);
     document.getElementById('va-verba-final').textContent = fmtBRL(metrics.verbaAlimentacao);
     document.getElementById('va-total-badge').textContent = `Verba Total: ${fmtBRL(metrics.verbaAlimentacao)}`;
 
-    document.getElementById('salario-raquel').value = m.raquel.salario;
-    document.getElementById('salario-pedro').value = m.pedro.salario;
+    document.getElementById('resumo-raquel').innerHTML =
+      `Alocado: <strong>${fmtBRL(metrics.raquelAloc)}</strong> · Saldo Livre: <strong>${fmtBRL(metrics.raquelLivre)}</strong>`;
+    document.getElementById('resumo-pedro').innerHTML =
+      `Alocado: <strong>${fmtBRL(metrics.pedroAloc)}</strong> · Pedro Livre: <strong>${fmtBRL(metrics.pedroLivre)}</strong> · Não alocado: <strong>${fmtBRL(metrics.pedroRestante)}</strong>`;
+
+    renderHeaderKPIs();
+    renderPanoramica();
+  }
+
+  function renderSalariosTab() {
+    const m = getMonthData();
+    const metrics = calcMonthMetrics(m);
+
+    document.getElementById('salarios-tab-total').textContent = fmtBRL(metrics.totalEntradas);
+    document.getElementById('va-santa-casa').value = fmtBRL(m.va.santaCasa);
+    document.getElementById('va-unimed').value = fmtBRL(m.va.unimed);
+    document.getElementById('va-subtotal').textContent = fmtBRL(metrics.totalVA);
+    document.getElementById('va-debito-ref').textContent = fmtBRL(metrics.debitoAlimValor);
+    document.getElementById('va-verba-final').textContent = fmtBRL(metrics.verbaAlimentacao);
+    document.getElementById('va-total-badge').textContent = `Verba Total: ${fmtBRL(metrics.verbaAlimentacao)}`;
+
+    document.getElementById('salario-raquel').value = fmtBRL(m.raquel.salario);
+    document.getElementById('salario-pedro').value = fmtBRL(m.pedro.salario);
 
     renderAllocList('raquel', m.raquel, metrics.raquelAloc, metrics.raquelLivre);
     renderAllocList('pedro', m.pedro, metrics.pedroAloc, metrics.pedroRestante, metrics.pedroLivre);
@@ -589,7 +770,7 @@
       .map((a) => `
         <div class="alloc-row ${a.pago ? 'is-paid' : ''}">
           <input type="text" value="${escapeHtml(a.nome)}" data-alloc-name="${personKey}:${a.id}" />
-          <input type="number" step="0.01" min="0" value="${a.valor}" class="num" data-alloc-val="${personKey}:${a.id}" />
+          <input type="text" inputmode="decimal" data-currency value="${fmtBRL(a.valor)}" class="num" data-alloc-val="${personKey}:${a.id}" />
           <button type="button" class="btn-pay-toggle ${a.pago ? 'paid' : ''}" data-alloc-paid="${personKey}:${a.id}">
             ${a.pago ? '✓ Pago' : 'Pendente'}
           </button>
@@ -608,16 +789,23 @@
       inp.onchange = () => {
         const [pk, id] = inp.dataset.allocName.split(':');
         const item = getMonthData()[pk].alocacoes.find((x) => x.id === id);
-        if (item) { item.nome = inp.value; saveState(); renderHeaderKPIs(); renderPanoramica(); }
+        if (item) { item.nome = inp.value; saveState(); refreshSalariosSummaries(); }
       };
     });
 
     listEl.querySelectorAll('[data-alloc-val]').forEach((inp) => {
-      inp.onchange = () => {
+      bindCurrencyInput(inp, (val, isFinal) => {
         const [pk, id] = inp.dataset.allocVal.split(':');
         const item = getMonthData()[pk].alocacoes.find((x) => x.id === id);
-        if (item) { item.valor = parseFloat(inp.value) || 0; saveState(); renderAll(); }
-      };
+        if (item) {
+          item.valor = val;
+          saveState();
+          refreshSalariosSummaries();
+          if (isFinal) {
+            // mantém consistência caso precise
+          }
+        }
+      });
     });
 
     listEl.querySelectorAll('[data-alloc-paid]').forEach((btn) => {
@@ -718,7 +906,7 @@
         </div>
         <div class="field-group">
           <label for="modal-bill-valor">Valor (R$)</label>
-          <input type="number" step="0.01" min="0" id="modal-bill-valor" value="${bill ? bill.valor : 0}" required />
+          <input type="text" inputmode="decimal" data-currency id="modal-bill-valor" value="${fmtBRL(bill ? bill.valor : 0)}" required />
         </div>
         <div class="field-group">
           <label for="modal-bill-venc">Vencimento</label>
@@ -727,7 +915,7 @@
       `,
       () => {
         const nome = document.getElementById('modal-bill-nome').value.trim();
-        const valor = parseFloat(document.getElementById('modal-bill-valor').value) || 0;
+        const valor = parseBRLInput(document.getElementById('modal-bill-valor').value);
         const vencimento = document.getElementById('modal-bill-venc').value.trim() || '10/01/2027';
         if (!nome) return;
         if (bill) {
@@ -839,7 +1027,7 @@
         </div>
         <div class="field-group">
           <label for="modal-inv-val">Valor (R$)</label>
-          <input type="number" step="0.01" min="0.01" id="modal-inv-val" required />
+          <input type="text" inputmode="decimal" data-currency id="modal-inv-val" placeholder="R$ 0,00" required />
         </div>
         <label style="display:flex;align-items:center;gap:8px;font-size:0.84rem;font-weight:600;">
           <input type="checkbox" id="modal-inv-alert" style="width:auto;" /> Marcar como destaque/alerta (ex: compra contestada)
@@ -849,7 +1037,7 @@
         const card = document.getElementById('modal-inv-card').value;
         const descricao = document.getElementById('modal-inv-desc').value.trim();
         const categoria = document.getElementById('modal-inv-cat').value;
-        const valor = parseFloat(document.getElementById('modal-inv-val').value) || 0;
+        const valor = parseBRLInput(document.getElementById('modal-inv-val').value);
         const alerta = document.getElementById('modal-inv-alert').checked;
         if (!descricao || valor <= 0) return;
 
@@ -871,6 +1059,7 @@
     document.getElementById('modal-title').textContent = title;
     document.getElementById('modal-body').innerHTML = bodyHtml;
     backdrop.classList.remove('hidden');
+    bindModalCurrencyInputs();
 
     const form = document.getElementById('modal-form');
     form.onsubmit = (e) => {
@@ -915,6 +1104,35 @@
       };
     });
 
+    // 2 Abas Centrais da Visão Panorâmica
+    document.querySelectorAll('.pan-tab-btn').forEach((btn) => {
+      btn.onclick = () => {
+        const target = btn.dataset.panTab;
+        document.querySelectorAll('.pan-tab-btn').forEach((b) => {
+          const isActive = b === btn;
+          b.classList.toggle('active', isActive);
+          b.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        });
+        document.querySelectorAll('.pan-subpanel').forEach((p) => p.classList.remove('active'));
+        document.getElementById(`pan-tab-${target}`).classList.add('active');
+      };
+    });
+
+    // Notas do Mês (salvamento automático por mês)
+    const notesInput = document.getElementById('month-notes-input');
+    const notesStatus = document.getElementById('notas-save-status');
+    notesInput.oninput = () => {
+      getMonthData().notas = notesInput.value;
+      saveState();
+      if (notesStatus) notesStatus.textContent = 'Salvo automaticamente';
+    };
+    document.getElementById('btn-clear-month-notes').onclick = () => {
+      getMonthData().notas = '';
+      notesInput.value = '';
+      saveState();
+      showToast('Notas do mês limpas.');
+    };
+
     // Seletor de mês
     document.getElementById('global-month-select').onchange = (e) => {
       state.currentMonth = e.target.value;
@@ -943,6 +1161,7 @@
           if (!state.meses[key]) {
             const base = JSON.parse(JSON.stringify(getMonthData()));
             base.label = label;
+            base.notas = '';
             base.contas.forEach((c) => (c.pago = false));
             base.faturas = { inter: [], nubank: [] };
             state.meses[key] = base;
@@ -958,27 +1177,27 @@
     // Potes
     document.getElementById('btn-novo-pote').onclick = () => openPoteEditModal(null);
 
-    // Salários e VA
-    document.getElementById('va-santa-casa').onchange = (e) => {
-      getMonthData().va.santaCasa = parseFloat(e.target.value) || 0;
+    // Salários e VA (com máscara R$ e recálculo em tempo real)
+    bindCurrencyInput(document.getElementById('va-santa-casa'), (val) => {
+      getMonthData().va.santaCasa = val;
       saveState();
-      renderAll();
-    };
-    document.getElementById('va-unimed').onchange = (e) => {
-      getMonthData().va.unimed = parseFloat(e.target.value) || 0;
+      refreshSalariosSummaries();
+    });
+    bindCurrencyInput(document.getElementById('va-unimed'), (val) => {
+      getMonthData().va.unimed = val;
       saveState();
-      renderAll();
-    };
-    document.getElementById('salario-raquel').onchange = (e) => {
-      getMonthData().raquel.salario = parseFloat(e.target.value) || 0;
+      refreshSalariosSummaries();
+    });
+    bindCurrencyInput(document.getElementById('salario-raquel'), (val) => {
+      getMonthData().raquel.salario = val;
       saveState();
-      renderAll();
-    };
-    document.getElementById('salario-pedro').onchange = (e) => {
-      getMonthData().pedro.salario = parseFloat(e.target.value) || 0;
+      refreshSalariosSummaries();
+    });
+    bindCurrencyInput(document.getElementById('salario-pedro'), (val) => {
+      getMonthData().pedro.salario = val;
       saveState();
-      renderAll();
-    };
+      refreshSalariosSummaries();
+    });
 
     document.querySelectorAll('[data-add-alloc]').forEach((btn) => {
       btn.onclick = () => {
@@ -1050,6 +1269,27 @@
       showToast('Modelo JSON preenchido!');
     };
 
+    document.getElementById('btn-format-json').onclick = () => {
+      const textarea = document.getElementById('paste-month-json');
+      const statusEl = document.getElementById('json-import-status');
+      const raw = textarea.value.trim();
+      if (!raw) {
+        statusEl.textContent = 'Cole um JSON antes de formatar.';
+        statusEl.style.color = 'var(--text-muted)';
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        textarea.value = JSON.stringify(parsed, null, 2);
+        statusEl.textContent = '✓ JSON válido e formatado!';
+        statusEl.style.color = 'var(--emerald)';
+        showToast('JSON formatado com sucesso!');
+      } catch (err) {
+        statusEl.textContent = `✕ JSON inválido: ${err.message}`;
+        statusEl.style.color = 'var(--danger)';
+      }
+    };
+
     document.getElementById('btn-apply-month-json').onclick = () => {
       const raw = document.getElementById('paste-month-json').value.trim();
       const statusEl = document.getElementById('json-import-status');
@@ -1059,12 +1299,14 @@
         if (!state.meses[mesKey]) {
           const base = JSON.parse(JSON.stringify(getMonthData()));
           base.label = data.label || mesKey;
+          base.notas = '';
           base.contas.forEach((c) => (c.pago = false));
           base.faturas = { inter: [], nubank: [] };
           state.meses[mesKey] = base;
         }
         const target = state.meses[mesKey];
         if (data.label) target.label = data.label;
+        if (typeof data.notas === 'string') target.notas = data.notas;
         if (data.va) target.va = data.va;
         if (data.raquel) target.raquel = data.raquel;
         if (data.pedro) target.pedro = data.pedro;

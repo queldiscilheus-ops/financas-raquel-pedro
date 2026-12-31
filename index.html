@@ -121,42 +121,90 @@
       <main class="content-wrap">
         <!-- ABA 1: VISÃO PANORÂMICA -->
         <section id="tab-panoramica" class="tab-panel active">
-          <!-- INFOGRÁFICO CONTAS DA CASA VS. SALDO LIVRE -->
-          <article class="card mb-20">
-            <div class="card-header">
-              <div>
-                <h2>Contas da Casa vs. Saldo Livre</h2>
-                <p class="card-desc">Comparativo direto entre entradas, contas fixas/cartões, alimentação (~R$ 1.500 com VA) e meta individual pós-reforma.</p>
-              </div>
-              <span class="badge badge-blue" id="infographic-month-badge">Mês</span>
-            </div>
-            <div id="house-infographic" class="infographic-grid"></div>
-          </article>
+          <!-- 2 ABAS CENTRAIS DA VISÃO PANORÂMICA -->
+          <div class="pan-tabs-bar" role="tablist" aria-label="Subdivisões da Visão Panorâmica">
+            <button type="button" class="pan-tab-btn active" data-pan-tab="circulos" role="tab" aria-selected="true">
+              🎯 Círculos Financeiros
+            </button>
+            <button type="button" class="pan-tab-btn" data-pan-tab="detalhamento" role="tab" aria-selected="false">
+              📋 Detalhamento / Outras Seções
+            </button>
+          </div>
 
-          <!-- POTES EM DESTAQUE (PARTE DE BAIXO AMPLA) -->
-          <article class="card potes-featured-card">
-            <div class="card-header">
-              <div>
-                <h2>Potes Nubank / CDI em Destaque</h2>
-                <p class="card-desc">Passe o mouse ou clique em uma fatia. Edite ou faça aportes rápidos diretamente pela lista ao lado.</p>
-              </div>
-              <span class="badge badge-emerald num" id="chart-total-badge">R$ 0,00</span>
-            </div>
-
-            <div class="featured-donut-layout">
-              <div class="donut-stage-lg">
-                <svg id="potes-donut-svg" viewBox="0 0 300 300" class="donut-svg" role="img" aria-label="Gráfico circular dos potes"></svg>
-                <div class="donut-center">
-                  <span class="donut-center-label">Total Potes</span>
-                  <strong class="donut-center-value num" id="donut-center-val">R$ 0,00</strong>
-                  <span class="donut-center-pct num" id="donut-center-pct">100%</span>
+          <!-- SUB-ABA 1: CÍRCULOS FINANCEIROS -->
+          <div id="pan-tab-circulos" class="pan-subpanel active">
+            <!-- POTES EM DESTAQUE -->
+            <article class="card potes-featured-card">
+              <div class="card-header">
+                <div>
+                  <h2>Potes Nubank / CDI em Destaque</h2>
+                  <p class="card-desc">Passe o mouse ou clique em uma fatia. Edite nome, valor ou cor diretamente pela lista ao lado.</p>
                 </div>
-                <div id="donut-tooltip" class="donut-tooltip hidden"></div>
+                <span class="badge badge-emerald num" id="chart-total-badge">R$ 0,00</span>
               </div>
 
-              <div id="potes-featured-list" class="potes-featured-list"></div>
-            </div>
-          </article>
+              <div class="featured-donut-layout">
+                <div class="donut-stage-lg">
+                  <svg id="potes-donut-svg" viewBox="0 0 300 300" class="donut-svg" role="img" aria-label="Gráfico circular dos potes"></svg>
+                  <div class="donut-center">
+                    <span class="donut-center-label">Total Potes</span>
+                    <strong class="donut-center-value num" id="donut-center-val">R$ 0,00</strong>
+                    <span class="donut-center-pct num" id="donut-center-pct">100%</span>
+                  </div>
+                  <div id="donut-tooltip" class="donut-tooltip hidden"></div>
+                </div>
+
+                <div id="potes-featured-list" class="potes-featured-list"></div>
+              </div>
+            </article>
+          </div>
+
+          <!-- SUB-ABA 2: DETALHAMENTO / OUTRAS SEÇÕES -->
+          <div id="pan-tab-detalhamento" class="pan-subpanel">
+            <!-- INFOGRÁFICO CONTAS DA CASA VS. SALDO LIVRE -->
+            <article class="card mb-20">
+              <div class="card-header">
+                <div>
+                  <h2>Contas da Casa vs. Saldo Livre</h2>
+                  <p class="card-desc">Comparativo direto entre entradas, contas fixas/cartões, alimentação (~R$ 1.500 com VA) e meta individual pós-reforma.</p>
+                </div>
+                <span class="badge badge-blue" id="infographic-month-badge">Mês</span>
+              </div>
+              <div id="house-infographic" class="infographic-grid"></div>
+            </article>
+
+            <!-- PROGRESSO DO CHECKLIST E RESUMOS COMPLEMENTARES -->
+            <article class="card mb-20">
+              <div class="card-header">
+                <div>
+                  <h2>Checklist do Mês &amp; Resumo de Faturas</h2>
+                  <p class="card-desc">Acompanhamento rápido de contas pagas, saldo a pagar e faturas do mês.</p>
+                </div>
+              </div>
+              <div id="panoramica-resumo-complementar" class="pan-complement-grid"></div>
+            </article>
+
+            <!-- MINI SEÇÃO: NOTAS DO MÊS -->
+            <article class="card notes-card">
+              <div class="card-header notes-header">
+                <div>
+                  <h3>📝 Notas do Mês</h3>
+                  <p class="card-desc">Observações específicas de <strong id="notas-month-label">Mês</strong> (salvas automaticamente).</p>
+                </div>
+                <div class="notes-header-actions">
+                  <span id="notas-save-status" class="notes-status">Salvo automaticamente</span>
+                  <button type="button" id="btn-clear-month-notes" class="btn btn-soft btn-xs">Limpar</button>
+                </div>
+              </div>
+              <label for="month-notes-input" class="sr-only">Notas do mês selecionado</label>
+              <textarea
+                id="month-notes-input"
+                class="notes-textarea"
+                rows="3"
+                placeholder="Ex.: conta de luz veio mais alta por causa do ar-condicionado, compra contestada aguardando estorno..."
+              ></textarea>
+            </article>
+          </div>
         </section>
 
         <!-- ABA 2: POTES (NUBANK / CDI) -->
@@ -197,11 +245,11 @@
             <div class="va-grid">
               <div class="field-group">
                 <label for="va-santa-casa">VA Santa Casa (R$)</label>
-                <input type="number" step="0.01" min="0" id="va-santa-casa" class="num" />
+                <input type="text" inputmode="decimal" data-currency id="va-santa-casa" class="num" />
               </div>
               <div class="field-group">
                 <label for="va-unimed">VA Unimed Vitória (R$)</label>
-                <input type="number" step="0.01" min="0" id="va-unimed" class="num" />
+                <input type="text" inputmode="decimal" data-currency id="va-unimed" class="num" />
               </div>
               <div class="va-summary-box">
                 <div>Total VA: <strong class="num" id="va-subtotal">R$ 0,00</strong></div>
@@ -220,7 +268,7 @@
                 </div>
                 <div class="inline-salary-edit">
                   <label for="salario-raquel">Salário (R$)</label>
-                  <input type="number" step="0.01" min="0" id="salario-raquel" class="input-sm num" />
+                  <input type="text" inputmode="decimal" data-currency id="salario-raquel" class="input-sm num" />
                 </div>
               </div>
               <div id="alocacoes-raquel" class="alloc-list"></div>
@@ -238,7 +286,7 @@
                 </div>
                 <div class="inline-salary-edit">
                   <label for="salario-pedro">Salário (R$)</label>
-                  <input type="number" step="0.01" min="0" id="salario-pedro" class="input-sm num" />
+                  <input type="text" inputmode="decimal" data-currency id="salario-pedro" class="input-sm num" />
                 </div>
               </div>
               <div id="alocacoes-pedro" class="alloc-list"></div>
@@ -394,6 +442,9 @@
               ></textarea>
 
               <div class="backup-actions mt-12">
+                <button type="button" id="btn-format-json" class="btn btn-soft">
+                  ✨ Formatar JSON
+                </button>
                 <button type="button" id="btn-apply-month-json" class="btn btn-primary">
                   ⚡ Aplicar JSON do Mês
                 </button>

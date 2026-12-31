@@ -760,7 +760,7 @@ input:focus, select:focus, textarea:focus {
 
 .alloc-row {
   display: grid;
-  grid-template-columns: 1fr 110px auto auto;
+  grid-template-columns: 1fr 125px auto auto;
   gap: 8px;
   align-items: center;
   padding: 8px 10px;
@@ -951,6 +951,156 @@ input:focus, select:focus, textarea:focus {
 }
 .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
 
+/* 2 ABAS CENTRAIS DA VISÃO PANORÂMICA */
+.pan-tabs-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 5px;
+  margin-bottom: 18px;
+  box-shadow: var(--shadow-sm);
+}
+
+.pan-tab-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  padding: 9px 18px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+}
+
+.pan-tab-btn:hover {
+  color: var(--text);
+  background: var(--surface-subtle);
+}
+
+.pan-tab-btn.active {
+  background: var(--emerald);
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(5, 150, 105, 0.24);
+}
+
+.pan-subpanel {
+  display: none;
+  animation: fadeIn 0.18s ease;
+}
+
+.pan-subpanel.active {
+  display: block;
+}
+
+/* RESUMO COMPLEMENTAR (ABA 2 PANORÂMICA) */
+.pan-complement-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.complement-box {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.complement-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.complement-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.complement-stats strong {
+  color: var(--text);
+}
+
+/* NOTAS DO MÊS */
+.notes-card {
+  background: var(--surface);
+}
+
+.notes-header {
+  margin-bottom: 10px;
+}
+
+.notes-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.notes-status {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--emerald);
+}
+
+.notes-textarea {
+  font-size: 0.86rem;
+  line-height: 1.5;
+  resize: vertical;
+  min-height: 76px;
+  background: var(--surface-subtle);
+}
+
+/* SELETOR DE COR DO POTE */
+.color-picker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.color-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.12s;
+}
+
+.color-swatch:hover {
+  transform: scale(1.1);
+}
+
+.color-swatch.selected {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px #FFFFFF inset;
+}
+
+.color-input-native {
+  width: 34px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
 /* TOAST */
 .toast {
   position: fixed;
@@ -969,7 +1119,7 @@ input:focus, select:focus, textarea:focus {
 /* RESPONSIVO */
 @media (max-width: 1100px) {
   .kpi-strip { grid-template-columns: repeat(2, 1fr); }
-  .infographic-grid, .featured-donut-layout, .split-2, .va-grid { grid-template-columns: 1fr; }
+  .infographic-grid, .featured-donut-layout, .split-2, .va-grid, .pan-complement-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 960px) {
